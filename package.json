@@ -27,8 +27,12 @@
   "n8n": {
     "n8nNodesApiVersion": 1,
     "strict": true,
-    "credentials": [],
-    "nodes": []
+    "credentials": [
+      "dist/credentials/KonsulinGatewayApi.credentials.js"
+    ],
+    "nodes": [
+      "dist/nodes/KonsulinTrigger/KonsulinTrigger.node.js"
+    ]
   },
   "peerDependencies": {
     "n8n-workflow": "*"
