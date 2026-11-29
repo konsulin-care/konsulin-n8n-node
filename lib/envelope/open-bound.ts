@@ -12,7 +12,16 @@ import type { JsonObject } from '../encoding/json';
 import { attempt } from '../errors';
 import { openJwe } from '../jwe/open';
 import { EnvelopeError } from './errors';
-import { BOUND_VERSION, DEFAULT_MAX_AGE_SECONDS, MAX_MAX_AGE_SECONDS } from './wrapper';
+import {
+  BOUND_VERSION,
+  DEFAULT_MAX_AGE_SECONDS,
+  IAT_FUTURE_SKEW_SECONDS,
+  MAX_DATA_BYTES,
+  MAX_DATA_CHARS,
+  MAX_MAX_AGE_SECONDS,
+  MAX_NONCE_BYTES,
+  RESTART_SKEW_SECONDS,
+} from './wrapper';
 
 /** The binding a wrapper must carry, taken from the verified delivery token. */
 export interface BoundExpectations {
@@ -79,13 +88,66 @@ function checkBinding(wrapper: JsonObject, expected: BoundExpectations): string 
 }
 
 /**
+ * Step 6 and the restart rule: iat is a safe integer within
+ * [now - maxAge, now + 60] (both bounds inclusive, as in the SDK) and not
+ * older than the replay store's creation minus 60 s. The comparisons are
+ * positive, so a clock that is not a number fails closed.
+ */
+function checkIat(wrapper: JsonObject, input: OpenBoundInput, maxAge: number): number {
+  const iat = ownMember(wrapper, 'iat');
+  if (typeof iat !== 'number' || !Number.isSafeInteger(iat)) {
+    throw new EnvelopeError('envelope.shape');
+  }
+  if (!(iat >= input.now - maxAge)) throw new EnvelopeError('envelope.iat_stale');
+  if (!(iat <= input.now + IAT_FUTURE_SKEW_SECONDS)) throw new EnvelopeError('envelope.iat_future');
+  if (!(iat >= input.storeCreatedAt - RESTART_SKEW_SECONDS)) {
+    throw new EnvelopeError('envelope.pre_restart');
+  }
+  return iat;
+}
+
+/** The nonce format: any string of 1 to 64 UTF-8 bytes. Its freshness is the caller's. */
+function checkNonce(wrapper: JsonObject): string {
+  const nonce = ownMember(wrapper, 'nonce');
+  if (typeof nonce !== 'string' || nonce === '' || Buffer.byteLength(nonce) > MAX_NONCE_BYTES) {
+    throw new EnvelopeError('envelope.nonce');
+  }
+  return nonce;
+}
+
+/** Fails with `envelope.data_size` unless `withinLimit`. */
+function checkDataSize(withinLimit: boolean): void {
+  if (!withinLimit) throw new EnvelopeError('envelope.data_size');
+}
+
+/**
+ * Step 8: data is a string of at most 524 288 characters, checked before
+ * decoding, then canonical standard base64 or base64url (decision C1) of
+ * at most 393 216 bytes (decision C2). The encoded limit already implies
+ * the decoded one; the second check keeps that true if either changes.
+ */
+function decodeData(wrapper: JsonObject): Buffer {
+  const data = ownMember(wrapper, 'data');
+  if (typeof data !== 'string') throw new EnvelopeError('envelope.data_encoding');
+  checkDataSize(data.length <= MAX_DATA_CHARS);
+  const bytes = attempt(() => decodeDataField(data));
+  if (bytes === undefined) throw new EnvelopeError('envelope.data_encoding');
+  checkDataSize(bytes.length <= MAX_DATA_BYTES);
+  return bytes;
+}
+
+/**
  * Opens and checks a bound envelope. The freshness window is validated
- * first; then, in order: the JWE decrypts, the plaintext is a JSON object,
- * `v` is exactly 1, and `to`, `from` and `service` equal the expectations
- * (non-empty, exact string equality).
+ * first; then, in the normative order: the JWE decrypts, the plaintext is
+ * a JSON object, `v` is exactly 1, `to`, `from` and `service` equal the
+ * expectations (non-empty, exact string equality), `iat` is within the
+ * window and not before the replay store's creation (minus 60 s), the
+ * nonce has 1 to 64 bytes, and `data` is within the size limits and
+ * decodes. Unknown wrapper members are ignored, as in the SDK.
  *
  * @throws EnvelopeError naming the first failed check; never with wrapper
- *   values or data
+ *   values or data. `envelope.data_size` maps to 413 and
+ *   `envelope.pre_restart` to 409 at the inbound layer, the rest to 400.
  */
 export function openBound(input: OpenBoundInput): OpenedBound {
   const maxAge = input.maxAgeSeconds ?? DEFAULT_MAX_AGE_SECONDS;
@@ -94,11 +156,7 @@ export function openBound(input: OpenBoundInput): OpenedBound {
   }
   const wrapper = openWrapper(input.compact, input.privateKey);
   const from = checkBinding(wrapper, input.expect);
-  const data = decodeDataField(String(ownMember(wrapper, 'data')));
-  return Object.freeze({
-    data,
-    from,
-    nonce: String(ownMember(wrapper, 'nonce')),
-    iat: Number(ownMember(wrapper, 'iat')),
-  });
+  const iat = checkIat(wrapper, input, maxAge);
+  const nonce = checkNonce(wrapper);
+  return Object.freeze({ data: decodeData(wrapper), from, nonce, iat });
 }
