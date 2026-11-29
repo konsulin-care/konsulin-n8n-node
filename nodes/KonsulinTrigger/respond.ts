@@ -55,6 +55,8 @@ export function writeAnswer(res: ResponseLike, answer: Answer): void {
 export interface ResponseWatch {
   /** Hands over the delivery's settle; an event seen before is reported at once. */
   readonly bind: (settle: (outcome: SettleOutcome) => void) => void;
+  /** True once the connection closed before a response completed. */
+  readonly abandoned: () => boolean;
 }
 
 /**
@@ -83,6 +85,7 @@ export function watchResponse(res: ResponseLike): ResponseWatch {
       settle = bound;
       if (seen !== undefined) bound(seen);
     },
+    abandoned: () => seen === 'aborted',
   };
 }
 

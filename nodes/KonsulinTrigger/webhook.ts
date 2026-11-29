@@ -13,7 +13,8 @@
  *
  * Every delivery is settled from the response's `finish`/`close` events,
  * so a delivery answered 429, 5xx or not at all is released for the
- * gateway's retry. Nothing escapes as an error except an unusable
+ * gateway's retry; one whose caller left while the pipeline ran starts no
+ * workflow, since that retry will. Nothing escapes as an error except an unusable
  * response object; logs carry a reason code and the webhook id only.
  */
 import { NodeOperationError } from 'n8n-workflow';
@@ -158,6 +159,8 @@ export async function runTriggerWebhook(context: TriggerContext): Promise<IWebho
     writeAnswer(res, outcome);
     return { noWebhookResponse: true };
   }
+  // The caller left before the answer: the delivery is released for its retry, so no run now.
+  if (watch.abandoned()) return { noWebhookResponse: true };
   const items = await itemsOf(context, outcome.emit).catch(() => undefined);
   if (items === undefined) {
     context.logger.warn('Konsulin Trigger refused a request', {

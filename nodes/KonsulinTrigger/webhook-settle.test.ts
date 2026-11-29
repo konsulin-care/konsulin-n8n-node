@@ -95,7 +95,9 @@ describe('Konsulin Trigger webhook: settle on the response', () => {
     const response = new FakeResponse();
     const pending = runTriggerWebhook(harness.context(request, response));
     response.drop();
-    await pending;
+    // Released for the gateway's retry, so this attempt starts no workflow.
+    expect(await pending).toEqual({ noWebhookResponse: true });
+    expect(response.body).toBeUndefined();
     expect((await harness.run(again(request))).result.workflowData).toHaveLength(1);
   });
 
