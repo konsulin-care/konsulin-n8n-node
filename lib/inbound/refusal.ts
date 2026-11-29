@@ -6,6 +6,7 @@
  * refusals by the decision record's status map.
  */
 import { KonsulinError } from '../errors';
+import { TokenError } from '../tokens/errors';
 import type { InboundReason } from './types';
 
 /** Every status a refusal can carry (decision record "Inbound status map"). */
@@ -42,4 +43,15 @@ export async function captureAsync<T>(promise: Promise<T>): Promise<Captured<T>>
   } catch (error) {
     return { ok: false, error };
   }
+}
+
+const UNEXPECTED = (): InboundRefusal => new InboundRefusal(500, 'internal.unexpected');
+
+/**
+ * The refusal for a failed delivery or event token: 503 when the gateway
+ * keys are unavailable (retryable), else 401 with the token rule.
+ */
+export function tokenRefusal(error: unknown): InboundRefusal {
+  if (!(error instanceof TokenError)) return UNEXPECTED();
+  return new InboundRefusal(error.retryable ? 503 : 401, error.code);
 }

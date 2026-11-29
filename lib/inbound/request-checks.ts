@@ -1,10 +1,11 @@
 /**
- * The request checks that need no key (decision record pipeline steps 1,
+ * The request checks around the token (decision record pipeline steps 1,
  * 2 and 4): method, media type, no Content-Encoding (the hashed bytes must
  * be the bytes received), body size, the bearer token, and the optional
  * `Webhook-Id` header against the verified claim. Only these headers are
  * ever consulted.
  */
+import { timingSafeEqualString } from '../encoding/compare';
 import { refuse } from './refusal';
 import type { InboundHeaders, InboundRequest } from './types';
 
@@ -62,4 +63,19 @@ export function bearerToken(headers: InboundHeaders): string {
   const token = typeof value === 'string' ? BEARER.exec(value)?.[1] : undefined;
   if (token === undefined) refuse(401, 'auth.bearer');
   return token;
+}
+
+/**
+ * Step 4: a `Webhook-Id` header, when present, must be one value equal to
+ * the verified `webhook_id` claim (constant time). The claim is the dedupe
+ * key either way.
+ *
+ * @throws InboundRefusal 401 `auth.webhook_id_header`
+ */
+export function checkWebhookIdHeader(headers: InboundHeaders, webhookId: string): void {
+  const value = headerValue(headers, 'webhook-id');
+  if (value === undefined) return;
+  if (typeof value !== 'string' || !timingSafeEqualString(value, webhookId)) {
+    refuse(401, 'auth.webhook_id_header');
+  }
 }
