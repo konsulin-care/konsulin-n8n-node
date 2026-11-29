@@ -2,6 +2,7 @@ import { generateKeyPairSync, randomBytes } from 'node:crypto';
 
 import { describe, expect, it } from 'vitest';
 
+import { rejectionOf } from '../../test/helpers/errors';
 import {
   CALLER,
   createTestGateway,
@@ -29,15 +30,9 @@ import type { GatewayKeyResolver, KeyResolution } from './verify';
 
 const body = Buffer.from('{"envelope":"x"}');
 
-/** The error code of a rejected verification. */
-async function rejection(promise: Promise<unknown>): Promise<TokenError> {
-  const error: unknown = await promise.then(
-    () => undefined,
-    (reason: unknown) => reason,
-  );
-  if (!(error instanceof TokenError)) throw new Error(`expected TokenError, got ${String(error)}`);
-  return error;
-}
+/** The TokenError a verification rejected with. */
+const rejection = (promise: Promise<unknown>): Promise<TokenError> =>
+  rejectionOf(promise, TokenError);
 
 describe('verifyGatewayToken: golden SDK v0.1.1 tokens', () => {
   const jwks = parseJwks(readVectorText('sdk-v0.1.1/gateway-jwks.json'));

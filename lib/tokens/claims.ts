@@ -88,8 +88,9 @@ function kindSpecific(payload: JsonObject, kind: TokenKind): KindSpecificMembers
       members[key] = requiredString(payload, name);
     } else if (kind.optional.includes(name)) {
       const value = ownMember(payload, name);
-      if (value !== undefined && typeof value !== 'string') fail();
-      if (value !== undefined) members[key] = value;
+      if (value === undefined) continue;
+      if (typeof value !== 'string') fail();
+      members[key] = value;
     }
   }
   return members;
@@ -104,11 +105,9 @@ function kindSpecific(payload: JsonObject, kind: TokenKind): KindSpecificMembers
  * @throws TokenError `token.claims` for a missing or mistyped claim
  */
 export function readGatewayClaims(payload: JsonObject, kind: TokenKind): TypedClaims {
-  const iss = requiredString(payload, 'iss');
-  const audienceList = audiences(payload);
   return {
-    iss,
-    audiences: audienceList,
+    iss: requiredString(payload, 'iss'),
+    audiences: audiences(payload),
     claims: {
       sub: requiredString(payload, 'sub'),
       webhookId: requiredString(payload, 'webhook_id'),

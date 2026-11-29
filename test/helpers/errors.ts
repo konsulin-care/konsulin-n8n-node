@@ -24,3 +24,24 @@ export function errorCode(
   }
   return error.code;
 }
+
+/**
+ * Awaits `promise`, requires it to reject with an instance of `type` (a
+ * KonsulinError subclass) and returns that error.
+ */
+export async function rejectionOf<E extends KonsulinError>(
+  promise: Promise<unknown>,
+  type: abstract new (...args: never[]) => E,
+): Promise<E> {
+  const outcome = await promise.then(
+    () => ({ rejected: false as const }),
+    (reason: unknown) => ({ rejected: true as const, reason }),
+  );
+  if (!outcome.rejected) throw new Error('expected the promise to reject');
+  if (!(outcome.reason instanceof type)) {
+    throw new Error(`expected ${type.name}, got ${String(outcome.reason)}`, {
+      cause: outcome.reason,
+    });
+  }
+  return outcome.reason;
+}

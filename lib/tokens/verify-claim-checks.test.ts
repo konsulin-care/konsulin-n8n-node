@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { rejectionOf } from '../../test/helpers/errors';
 import {
   CALLER,
   createTestGateway,
@@ -45,12 +46,7 @@ function verify(
 }
 
 async function code(typ: GatewayTokenTyp, claims: Members, options?: Options): Promise<string> {
-  const error: unknown = await verify(typ, claims, options).then(
-    () => undefined,
-    (reason: unknown) => reason,
-  );
-  if (!(error instanceof TokenError)) throw new Error(`expected TokenError, got ${String(error)}`);
-  return error.code;
+  return (await rejectionOf(verify(typ, claims, options), TokenError)).code;
 }
 
 const delivery = (overrides: Members = {}): Members => deliveryClaims(body, overrides);

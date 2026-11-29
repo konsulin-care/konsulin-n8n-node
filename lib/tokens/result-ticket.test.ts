@@ -2,6 +2,7 @@ import { generateKeyPairSync } from 'node:crypto';
 
 import { describe, expect, it } from 'vitest';
 
+import { rejectionOf } from '../../test/helpers/errors';
 import {
   CALLER,
   createTestGateway,
@@ -41,14 +42,8 @@ function input(overrides: Partial<VerifyResultTicketInput> = {}): VerifyResultTi
   };
 }
 
-async function rejection(overrides: Partial<VerifyResultTicketInput>): Promise<TokenError> {
-  const error: unknown = await verifyResultTicket(input(overrides)).then(
-    () => undefined,
-    (reason: unknown) => reason,
-  );
-  if (!(error instanceof TokenError)) throw new Error(`expected TokenError, got ${String(error)}`);
-  return error;
-}
+const rejection = (overrides: Partial<VerifyResultTicketInput>): Promise<TokenError> =>
+  rejectionOf(verifyResultTicket(input(overrides)), TokenError);
 
 const code = async (overrides: Partial<VerifyResultTicketInput>): Promise<string> =>
   (await rejection(overrides)).code;
