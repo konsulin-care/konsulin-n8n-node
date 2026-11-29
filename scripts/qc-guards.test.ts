@@ -98,3 +98,18 @@ describe('qc.sh --pack', () => {
     SLOW,
   );
 });
+
+describe('qc.sh --audit', () => {
+  it(
+    'passes npm audit with the reviewed allowlist and reports the exception (needs the registry)',
+    () => {
+      const run = qc(['--audit'], { QC_SCOPE: 'all' });
+      expect(run.status, run.stdout + run.stderr).toBe(0);
+      expect(run.stdout).toContain(
+        'audit: allowlisted: GHSA-mrhx-c7xc-m3w5 in zod (high, dev only',
+      );
+      expect(run.stdout).toMatch(/audit: no unreviewed high or critical advisories/);
+    },
+    SLOW,
+  );
+});

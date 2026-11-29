@@ -33,7 +33,8 @@ Default checks:
                blobs); package-lock.json and test/vectors/ are exempt
   --secrets    gitleaks (staged changes, pushed commits, or full history plus
                work tree; always redacted) and the forbidden-content check
-  --audit      npm audit --audit-level=high over the full dependency tree
+  --audit      npm audit over the full tree, failing on high or critical
+               advisories not covered by an unexpired audit-allowlist.json entry
   --test       vitest run with coverage thresholds
   --build      clean dist/, compile tsconfig.build.json, copy icons
   --pack       npm pack into a temp dir: only dist/ (.js, .svg), package.json,
@@ -195,8 +196,7 @@ check_typecheck() {
 
 check_audit() {
   require_deps
-  # Explicit includes so an inherited omit=dev setting cannot shrink the tree.
-  npm audit --audit-level=high --include=dev --include=optional --include=peer
+  run_check audit
 }
 
 check_test() {
