@@ -101,3 +101,22 @@ export function duplicate(status: 200 | 202, webhookId: string): InboundOutcome 
     settle: settleNothing,
   });
 }
+
+/** What may be logged about an outcome (decision record "Inbound status map"). */
+export interface InboundLogFields {
+  readonly reason: InboundReason;
+  readonly status: number;
+  /** Only once the token has verified. */
+  readonly webhookId?: string;
+}
+
+/**
+ * The fields an adapter may log for an outcome: its reason code, status
+ * and, once verified, the webhook id. Never the body, the item or any
+ * request content. The webhook id is gateway-signed but arbitrary text:
+ * log it as a quoted (JSON-escaped) value.
+ */
+export function logFields(outcome: InboundOutcome): InboundLogFields {
+  const { reason, status, webhookId } = outcome;
+  return Object.freeze({ reason, status, ...withWebhookId(webhookId) });
+}
