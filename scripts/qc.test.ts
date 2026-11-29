@@ -21,7 +21,6 @@ const OPT_IN_FLAGS = ['--actions', '--e2e'];
 
 /** Flags that later tasks implement; until then they must fail, never pass silently. */
 const NOT_IMPLEMENTED: Record<string, string> = {
-  '--lines': 'T02',
   '--secrets': 'T02',
   '--pack': 'T02',
   '--actions': 'T03',
@@ -121,6 +120,33 @@ describe('qc.sh checks', () => {
       expect(run.stdout).toContain('scope: staged');
       expect(run.stdout).toMatch(/==> format\n.*no staged files/);
       expect(run.stdout).toMatch(/==> lint\n.*no staged files/);
+    },
+    SLOW,
+  );
+
+  it(
+    'passes --lines on the tree',
+    () => {
+      const run = qc(['--lines'], { QC_SCOPE: 'all' });
+      expect(run.status, run.stdout + run.stderr).toBe(0);
+      expect(run.stdout).toMatch(/==> lines\nlines: checked \d+ file\(s\)/);
+    },
+    SLOW,
+  );
+
+  it(
+    'fails --lines on a staged blob over 300 lines',
+    () => {
+      const index = join(scratch, 'long-file-index');
+      git(['read-tree', 'HEAD'], { GIT_INDEX_FILE: index });
+      const blob = git(['hash-object', '-w', '--stdin'], {}, 'x\n'.repeat(301));
+      git(['update-index', '--cacheinfo', `100644,${blob},test/helpers/repo.ts`], {
+        GIT_INDEX_FILE: index,
+      });
+      const run = qc(['--lines'], { GIT_INDEX_FILE: index });
+      expect(run.status).not.toBe(0);
+      expect(run.stderr).toContain('lines: test/helpers/repo.ts: 301 lines (max 300)');
+      expect(run.stderr).toContain('qc: FAILED: lines');
     },
     SLOW,
   );

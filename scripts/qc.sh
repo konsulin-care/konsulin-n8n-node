@@ -28,7 +28,8 @@ Default checks:
   --format     Prettier check (staged scope: staged files Prettier supports)
   --lint       ESLint with zero warnings (staged scope: staged .ts/.mts/.mjs)
   --typecheck  tsc --noEmit over the whole project
-  --lines      at most 300 lines per source file (arrives in T02)
+  --lines      at most 300 lines per tracked text file (staged scope: staged
+               blobs); package-lock.json and test/vectors/ are exempt
   --secrets    gitleaks and the forbidden-content check (arrives in T02)
   --audit      npm audit --audit-level=high over the full dependency tree
   --test       vitest run with coverage thresholds
@@ -43,8 +44,8 @@ Other:
   --help       show this help
 
 Environment:
-  QC_SCOPE=staged|all  file scope for --format and --lint. Default: staged
-                       when LEFTHOOK or GIT_INDEX_FILE is set, else all.
+  QC_SCOPE=staged|all  file scope for --format, --lint and --lines. Default:
+                       staged when LEFTHOOK or GIT_INDEX_FILE is set, else all.
 EOF
 }
 
@@ -132,6 +133,17 @@ has_build_sources() {
   return 1
 }
 
+# Runs a check program (scripts/checks/*.mts) with Node's type stripping,
+# which is on by default from Node 22.18; older Node needs the flag.
+run_check() {
+  local flags=""
+  if [ "$(node -p 'Boolean(process.features.typescript)')" != true ]; then
+    flags="--experimental-strip-types --disable-warning=ExperimentalWarning"
+  fi
+  # shellcheck disable=SC2086 # flags is intentionally split into words
+  node $flags scripts/checks/run.mts "$@"
+}
+
 not_implemented() {
   die "--$1 is not implemented yet ($2)"
 }
@@ -196,7 +208,10 @@ check_build() {
   bash scripts/lib/copy-assets.sh . dist
 }
 
-check_lines() { not_implemented lines T02; }
+check_lines() {
+  run_check lines --scope "$QC_SCOPE"
+}
+
 check_secrets() { not_implemented secrets T02; }
 check_pack() { not_implemented pack T02; }
 check_actions() { not_implemented actions T03; }

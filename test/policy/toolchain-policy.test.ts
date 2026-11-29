@@ -85,6 +85,15 @@ describe('TypeScript config', () => {
     expect(include).toEqual(expect.arrayContaining(['test/**/*.ts', 'scripts/**/*.ts']));
   });
 
+  it('type-checks the .mts check programs that Node runs with type stripping', () => {
+    // scripts/checks/*.mts import each other with explicit .mts extensions, as
+    // Node requires; tsc only accepts that with rewriteRelativeImportExtensions.
+    expect(compilerOptions('tsconfig.json')['rewriteRelativeImportExtensions']).toBe(true);
+    expect(readRepoJson('tsconfig.json')['include']).toEqual(
+      expect.arrayContaining(['scripts/**/*.mts']),
+    );
+  });
+
   it('builds only shipped sources, never tests', () => {
     expect(repoFileExists('tsconfig.build.json')).toBe(true);
     const build = readRepoJson('tsconfig.build.json');

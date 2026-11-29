@@ -17,6 +17,7 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "isolatedModules": true,
+    "rewriteRelativeImportExtensions": true,
     "forceConsistentCasingInFileNames": true,
     "skipLibCheck": true
   },
@@ -26,6 +27,7 @@
     "credentials/**/*.ts",
     "test/**/*.ts",
     "scripts/**/*.ts",
+    "scripts/**/*.mts",
     "vitest.config.mts"
   ]
 }
