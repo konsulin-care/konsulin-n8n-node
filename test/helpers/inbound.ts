@@ -169,7 +169,11 @@ export class InboundHarness {
   invocation(options: InvocationOptions = {}): InboundRequest {
     const webhookId = options.webhookId ?? WEBHOOK_ID;
     const envelope = options.envelope ?? this.envelope(options.wrapper);
-    const body = bodyBytes(options.body ?? this.#invocationBody(options, envelope, webhookId));
+    const body = bodyBytes(
+      options.body === undefined
+        ? this.#invocationBody(options, envelope, webhookId)
+        : options.body,
+    );
     const token = this.mock.mintDelivery({
       aud: SELF,
       sub: CALLER,
@@ -184,7 +188,11 @@ export class InboundHarness {
   /** A signed gateway event request. */
   event(options: EventOptions = {}): InboundRequest {
     const webhookId = options.webhookId ?? 'wh-test-event';
-    const body = bodyBytes(options.body ?? { webhook_id: WEBHOOK_ID, status: 200, body: 'done' });
+    const body = bodyBytes(
+      options.body === undefined
+        ? { webhook_id: WEBHOOK_ID, status: 200, body: 'done' }
+        : options.body,
+    );
     const token = this.mock.mintEvent({
       aud: SELF,
       purpose: options.purpose ?? 'service-result',
@@ -196,7 +204,7 @@ export class InboundHarness {
   }
 
   #invocationBody(options: InvocationOptions, envelope: string, webhookId: string): unknown {
-    if (options.mode === 'sync') return envelope;
+    if (options.mode === 'sync') return JSON.stringify(envelope);
     const { ticket } = options;
     if (ticket === false) return { envelope };
     const resultTicket =
