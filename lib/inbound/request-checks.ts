@@ -1,0 +1,65 @@
+/**
+ * The request checks that need no key (decision record pipeline steps 1,
+ * 2 and 4): method, media type, no Content-Encoding (the hashed bytes must
+ * be the bytes received), body size, the bearer token, and the optional
+ * `Webhook-Id` header against the verified claim. Only these headers are
+ * ever consulted.
+ */
+import { refuse } from './refusal';
+import type { InboundHeaders, InboundRequest } from './types';
+
+/** Largest request body accepted, in bytes (1 MiB). */
+export const MAX_BODY_BYTES = 1_048_576;
+
+/** `Bearer`, any case, one space, then a token of printable ASCII without spaces. */
+const BEARER = /^bearer ([!-~]+)$/i;
+
+/** An own header value (names are lower case), or undefined. */
+export function headerValue(headers: InboundHeaders, name: string): unknown {
+  return Object.hasOwn(headers, name) ? headers[name] : undefined;
+}
+
+/** True for one `application/json` value, any case, with or without parameters. */
+function isJsonMediaType(value: unknown): boolean {
+  if (typeof value !== 'string') return false;
+  const [mediaType] = value.split(';');
+  return mediaType?.trim().toLowerCase() === 'application/json';
+}
+
+/**
+ * Refuses a receivedAt that is not a positive safe integer of milliseconds
+ * (an adapter error, 500).
+ */
+export function checkReceivedAt(receivedAt: number): void {
+  if (!Number.isSafeInteger(receivedAt) || receivedAt <= 0) refuse(500, 'internal.received_at');
+}
+
+/**
+ * Step 1: POST, `application/json`, no `Content-Encoding` header at all
+ * (identity included), a raw body, at most 1 MiB. Returns the raw body.
+ *
+ * @throws InboundRefusal 400, or 413 for a body over {@link MAX_BODY_BYTES}
+ */
+export function checkRequest(request: InboundRequest): Buffer {
+  const { headers, rawBody } = request;
+  if (request.method !== 'POST') refuse(400, 'request.method');
+  if (!isJsonMediaType(headerValue(headers, 'content-type'))) refuse(400, 'request.content_type');
+  if (headerValue(headers, 'content-encoding') !== undefined) {
+    refuse(400, 'request.content_encoding');
+  }
+  if (!Buffer.isBuffer(rawBody)) refuse(400, 'request.body_missing');
+  if (rawBody.length > MAX_BODY_BYTES) refuse(413, 'request.too_large');
+  return rawBody;
+}
+
+/**
+ * Step 2: the token of a single `Authorization: Bearer <token>` header.
+ *
+ * @throws InboundRefusal 401 `auth.bearer`
+ */
+export function bearerToken(headers: InboundHeaders): string {
+  const value = headerValue(headers, 'authorization');
+  const token = typeof value === 'string' ? BEARER.exec(value)?.[1] : undefined;
+  if (token === undefined) refuse(401, 'auth.bearer');
+  return token;
+}
