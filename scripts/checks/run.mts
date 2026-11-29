@@ -5,11 +5,13 @@
  * Check modules have no side effects; this file is the only one that runs
  * anything, so a check can never be skipped by a failed "is main" test.
  */
+import { main as forbiddenContent } from './forbidden-content.mts';
 import { processIo } from './io.mts';
 import type { CheckMain } from './io.mts';
 import { main as lines } from './lines.mts';
 
 const CHECKS: Readonly<Record<string, CheckMain>> = {
+  'forbidden-content': forbiddenContent,
   lines,
 };
 
