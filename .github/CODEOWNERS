@@ -1,0 +1,30 @@
+# Code owners. Branch protection requires a code owner review on every pull
+# request (docs/branch-protection.md). The default rule covers everything; the
+# explicit entries below repeat the owner on purpose: they mark the paths whose
+# changes are security-relevant and keep them owned if the default changes.
+# The team must exist in the organization with write access.
+*                         @konsulin-care/maintainers
+
+# Shipped code
+/lib/                     @konsulin-care/maintainers
+/nodes/                   @konsulin-care/maintainers
+/credentials/             @konsulin-care/maintainers
+
+# CI, hooks, quality gate and toolchain
+/.github/                 @konsulin-care/maintainers
+/scripts/                 @konsulin-care/maintainers
+/lefthook.yml             @konsulin-care/maintainers
+/.mise.toml               @konsulin-care/maintainers
+/.gitleaks.toml           @konsulin-care/maintainers
+
+# Supply chain
+/package.json             @konsulin-care/maintainers
+/package-lock.json        @konsulin-care/maintainers
+/.npmrc                   @konsulin-care/maintainers
+/audit-allowlist.json     @konsulin-care/maintainers
+/renovate.json            @konsulin-care/maintainers
+
+# Conformance vectors, policy tests and the binding decision record
+/test/vectors/            @konsulin-care/maintainers
+/test/policy/             @konsulin-care/maintainers
+/docs/decision-record.md  @konsulin-care/maintainers
