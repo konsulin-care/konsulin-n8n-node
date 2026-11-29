@@ -49,8 +49,9 @@ Other:
   --help       show this help
 
 Environment:
-  QC_SCOPE=staged|all  file scope for --format, --lint and --lines. Default:
-                       staged when LEFTHOOK or GIT_INDEX_FILE is set, else all.
+  QC_SCOPE=staged|all  file scope for --format, --lint, --lines and --secrets.
+                       Default: staged when LEFTHOOK or GIT_INDEX_FILE is set
+                       (git sets it for pre-commit), else all.
   QC_PUSH_RANGE=<revs> --secrets scans only these commits with gitleaks, e.g.
                        <remote-sha>..<local-sha> (forbidden content: all files)
   QC_PUSH_STDIN=1      --secrets derives QC_PUSH_RANGE from git's pre-push ref
