@@ -14,6 +14,7 @@ import { KeyError } from './errors';
 import { exportPublicJwk, jwkThumbprint, keyCurve } from './jwk';
 import type { KeyCurve, PublicJwk } from './jwk';
 import { decodePkcs8Pem, PEM_MARKER } from './pem';
+import { readPrivateJwk } from './private-jwk';
 import { privateKeyFromScalar, SCALAR_BYTES } from './scalar';
 
 /** A parsed private key with its derived public key. */
@@ -104,9 +105,22 @@ function parsePem(text: string, curve: KeyCurve): ParsedPrivateKey {
   }
 }
 
+/** Private JWK: rebuilt from `d`; the claimed x (and y) must match. */
+function parseJwk(text: string, curve: KeyCurve): ParsedPrivateKey {
+  const { scalar, claimed } = readPrivateJwk(text, curve);
+  try {
+    const parsed = fromScalar(curve, scalar);
+    assertSamePublicKey(parsed, claimed);
+    return parsed;
+  } finally {
+    scalar.fill(0);
+  }
+}
+
 /**
  * Parses a private key of the expected curve. Surrounding whitespace is
- * ignored. Formats: unencrypted PKCS#8 PEM, or the SDK raw base64 form.
+ * ignored. Formats: unencrypted PKCS#8 PEM, a private JWK (JSON object),
+ * or the SDK raw base64 form.
  *
  * @param input - the key text as entered in the credential
  * @param curve - the curve the caller requires
@@ -116,5 +130,7 @@ function parsePem(text: string, curve: KeyCurve): ParsedPrivateKey {
 export function parsePrivateKey(input: string, curve: KeyCurve): ParsedPrivateKey {
   const text = input.trim();
   if (text === '') throw new KeyError('keys.format');
-  return text.startsWith(PEM_MARKER) ? parsePem(text, curve) : parseRaw(text, curve);
+  if (text.startsWith(PEM_MARKER)) return parsePem(text, curve);
+  if (text.startsWith('{')) return parseJwk(text, curve);
+  return parseRaw(text, curve);
 }
