@@ -4,10 +4,12 @@ import { describe, expect, it } from 'vitest';
 
 import { readRepoFile, repoFileExists, repoPath } from '../helpers/repo';
 
-// The seal seams take a pinned ephemeral key, IV and nonce so tests can
-// reproduce published vectors. Shipped code must always seal with fresh
-// randomness, so only the modules that define a seam (and wrap it with
-// fresh randomness) may name it; tests may use them freely.
+// Test-only seams. The seal seams take a pinned ephemeral key, IV and nonce
+// so tests can reproduce published vectors; shipped code must always seal
+// with fresh randomness. The replay-registry reset wipes every party's
+// dedupe state; shipped code must never call it. So only the modules that
+// define a seam (or wrap it with fresh randomness) may name it; tests may
+// use them freely.
 
 /** Every shipped TypeScript source (lib/, nodes/, credentials/; no tests). */
 function shippedSources(): string[] {
@@ -31,9 +33,10 @@ function sourcesNaming(identifier: string): string[] {
 const SEAMS: Readonly<Record<string, readonly string[]>> = {
   sealJweWith: ['lib/jwe/seal.ts', 'lib/envelope/seal-bound.ts'],
   sealBoundWith: ['lib/envelope/seal-bound.ts'],
+  resetReplayRegistryForTests: ['lib/replay/registry.ts'],
 };
 
-describe('deterministic seal seams', () => {
+describe('test-only seams', () => {
   it.each(Object.entries(SEAMS))(
     '%s is named only by the modules that define or wrap it',
     (seam, allowed) => {
