@@ -13,7 +13,7 @@ import { errorCode } from '../../test/helpers/errors';
 import { readVectorJson, vectorObject, vectorString } from '../../test/helpers/vectors';
 import { KonsulinError } from '../errors';
 import { KeyError } from './errors';
-import { exportPublicJwk, jwkThumbprint } from './jwk';
+import { exportPublicJwk, jwkThumbprint, publicKeyFromJwk } from './jwk';
 import type { EcPublicJwk, OkpPublicJwk } from './jwk';
 
 /** Node's own public JWK export, as an independent reference. */
@@ -131,5 +131,27 @@ describe('jwkThumbprint (RFC 7638)', () => {
     expect(jwkThumbprint({ crv: 'X25519', kty: 'OKP', x })).not.toBe(
       jwkThumbprint({ crv: 'Ed25519', kty: 'OKP', x }),
     );
+  });
+});
+
+describe('publicKeyFromJwk', () => {
+  it.each([
+    ['Ed25519', () => generateKeyPairSync('ed25519').publicKey],
+    ['X25519', () => generateKeyPairSync('x25519').publicKey],
+    ['P-256', () => generateKeyPairSync('ec', { namedCurve: 'P-256' }).publicKey],
+  ] as const)('round-trips a %s key', (_curve, generate) => {
+    const jwk = exportPublicJwk(generate());
+    const key = publicKeyFromJwk(jwk);
+    expect(key.type).toBe('public');
+    expect(exportPublicJwk(key)).toEqual(jwk);
+  });
+
+  it('rejects a P-256 point that is not on the curve', () => {
+    const { x } = exportPublicJwk(generateKeyPairSync('ec', { namedCurve: 'P-256' }).publicKey);
+    expect(() => publicKeyFromJwk({ crv: 'P-256', kty: 'EC', x, y: x })).toThrow();
+  });
+
+  it('rejects a coordinate that is not strict base64url', () => {
+    expect(() => publicKeyFromJwk({ crv: 'Ed25519', kty: 'OKP', x: 'A=' })).toThrow();
   });
 });

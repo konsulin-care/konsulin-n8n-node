@@ -6,7 +6,7 @@
 import { createHash, createPublicKey, ECDH } from 'node:crypto';
 import type { KeyObject } from 'node:crypto';
 
-import { encodeBase64Url } from '../encoding/base64';
+import { decodeBase64Url, encodeBase64Url } from '../encoding/base64';
 import { KeyError } from './errors';
 
 /** The only curves this package handles. */
@@ -78,6 +78,28 @@ export function exportPublicJwk(key: KeyObject): PublicJwk {
     x: encodeBase64Url(point.subarray(1, 1 + COORDINATE_BYTES)),
     y: encodeBase64Url(point.subarray(1 + COORDINATE_BYTES)),
   };
+}
+
+/** SPKI DER prefixes that wrap a raw public key (RFC 8410, RFC 5480). */
+const SPKI_PREFIX: Readonly<Record<KeyCurve, Buffer>> = {
+  Ed25519: Buffer.from('302a300506032b6570032100', 'hex'),
+  X25519: Buffer.from('302a300506032b656e032100', 'hex'),
+  // Ends with the uncompressed-point marker 0x04.
+  'P-256': Buffer.from('3059301306072a8648ce3d020106082a8648ce3d03010703420004', 'hex'),
+};
+
+/**
+ * Imports a public JWK through its SPKI encoding (Node's JWK import
+ * differs across versions). OpenSSL checks that a P-256 point lies on the
+ * curve; Ed25519 and X25519 accept any 32 bytes.
+ *
+ * @throws EncodingError for a coordinate that is not strict base64url;
+ *   Node's error for a point it rejects
+ */
+export function publicKeyFromJwk(jwk: PublicJwk): KeyObject {
+  const parts = jwk.kty === 'EC' ? [jwk.x, jwk.y] : [jwk.x];
+  const spki = Buffer.concat([SPKI_PREFIX[jwk.crv], ...parts.map((part) => decodeBase64Url(part))]);
+  return createPublicKey({ key: spki, format: 'der', type: 'spki' });
 }
 
 /**
