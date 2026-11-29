@@ -18,3 +18,17 @@ export class KonsulinError extends Error {
     this.code = code;
   }
 }
+
+/**
+ * Runs `fn` and returns its result, or undefined when it throws. Callers
+ * then throw their own coded error outside any catch block (n8n's lint
+ * forbids throwing from one), and the original error, which may describe
+ * the input, is dropped. `fn` must never return undefined on success.
+ */
+export function attempt<T>(fn: () => T): T | undefined {
+  try {
+    return fn();
+  } catch {
+    return undefined;
+  }
+}
