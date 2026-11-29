@@ -47,3 +47,26 @@ export class EnvelopeError extends KonsulinError {
     super(code, MESSAGES[code]);
   }
 }
+
+/** Reason codes of {@link ReplyHandleError}. */
+export type ReplyHandleErrorCode = 'reply.invalid' | 'reply.context' | 'reply.key';
+
+const REPLY_MESSAGES: Readonly<Record<ReplyHandleErrorCode, string>> = {
+  'reply.invalid': 'reply handle is not valid for this credential',
+  'reply.context': 'reply context is invalid and cannot be sealed',
+  'reply.key': 'reply handle key must be an X25519 private key',
+};
+
+/**
+ * A reply-handle failure. A handle that is malformed, truncated, tampered
+ * with, sealed for another party or under another key is always
+ * `reply.invalid`, with nothing to tell those cases apart.
+ */
+export class ReplyHandleError extends KonsulinError {
+  declare readonly code: ReplyHandleErrorCode;
+
+  /** @param code - which reply-handle rule failed */
+  constructor(code: ReplyHandleErrorCode) {
+    super(code, REPLY_MESSAGES[code]);
+  }
+}
