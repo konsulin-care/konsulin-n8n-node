@@ -20,7 +20,6 @@ const OPT_IN_FLAGS = ['--actions', '--e2e'];
 
 /** Flags that later tasks implement; until then they must fail, never pass silently. */
 const NOT_IMPLEMENTED: Record<string, string> = {
-  '--actions': 'T03',
   '--e2e': 'T12',
 };
 
@@ -38,6 +37,7 @@ describe('qc.sh command line', () => {
     expect(run.stdout).toContain('QC_PUSH_STDIN=1');
     expect(run.stdout).toContain('mise run qc -- [flags]');
     expect(run.stdout).not.toContain('arrives in T02');
+    expect(run.stdout).not.toContain('arrives in T03');
   });
 
   it('rejects an unknown flag with usage and exit code 2', () => {
@@ -92,6 +92,17 @@ describe('qc.sh checks', () => {
       expect(run.stdout).toContain('scope: staged');
       expect(run.stdout).toMatch(/==> format\n.*no staged files/);
       expect(run.stdout).toMatch(/==> lint\n.*no staged files/);
+    },
+    SLOW,
+  );
+
+  it(
+    'passes --actions on the tree, linting every workflow whatever the scope',
+    () => {
+      const run = qc(['--actions'], { QC_SCOPE: 'staged' });
+      expect(run.status, run.stdout + run.stderr).toBe(0);
+      expect(run.stdout).toMatch(/==> actions\n(?:.*\n)*actions-lint: \d+ workflow file\(s\)/);
+      expect(run.stdout).toContain('qc: passed: actions');
     },
     SLOW,
   );

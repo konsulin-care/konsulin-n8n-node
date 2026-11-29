@@ -42,7 +42,8 @@ Default checks:
                Needs a built dist/ (run --build first; it never builds)
 
 Opt-in checks (never part of the default set):
-  --actions    actionlint over the GitHub workflows (arrives in T03)
+  --actions    actionlint over every .github/workflows/*.yml|*.yaml (any
+               scope); uses shellcheck when it is on PATH, never requires it
   --e2e        real-n8n smoke test in Docker (arrives in T12)
 
 Other:
@@ -245,7 +246,10 @@ check_secrets() {
   fi
 }
 
-check_actions() { not_implemented actions T03; }
+check_actions() {
+  bash scripts/lib/actions-lint.sh .
+}
+
 check_e2e() { not_implemented e2e T12; }
 
 # --- Run -----------------------------------------------------------------
