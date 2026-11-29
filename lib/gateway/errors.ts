@@ -7,6 +7,7 @@ export type GatewayErrorCode =
   | 'gateway.input'
   | 'gateway.idempotency_key'
   | 'gateway.response_size'
+  | 'gateway.transport'
   | 'gateway.payment_required'
   | 'gateway.request'
   | 'gateway.outcome_unknown'
@@ -25,6 +26,7 @@ const MESSAGES: Readonly<Record<GatewayErrorCode, string>> = {
   'gateway.input': 'gateway request input is invalid',
   'gateway.idempotency_key': 'idempotency key must be 8 to 128 characters of A-Z a-z 0-9 . _ : -',
   'gateway.response_size': 'gateway response exceeds the size limit',
+  'gateway.transport': 'transport failed without a classified transport error',
   'gateway.payment_required': 'gateway answered 402 payment required',
   'gateway.request': 'gateway refused the request',
   'gateway.outcome_unknown': 'gateway gave no final answer after bounded retries; outcome unknown',

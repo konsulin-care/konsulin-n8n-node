@@ -17,6 +17,7 @@ describe('GatewayError', () => {
     'gateway.input',
     'gateway.idempotency_key',
     'gateway.response_size',
+    'gateway.transport',
     'gateway.payment_required',
     'gateway.request',
     'gateway.outcome_unknown',
