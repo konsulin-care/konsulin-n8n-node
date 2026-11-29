@@ -4,6 +4,7 @@
  * store. Every method is synchronous, so a check and the write that follows
  * it cannot interleave with another request. Times are Unix MILLISECONDS.
  */
+import { isClockReading } from './bounds';
 import { ExpiringStore } from './expiring-store';
 import { ReplayError } from './errors';
 import { DEFAULT_REPLAY_CAPACITY } from './retention';
@@ -83,11 +84,6 @@ const DUPLICATE_ID: AcceptResult = { kind: 'duplicate', of: 'webhook-id' };
 const DUPLICATE_NONCE: AcceptResult = { kind: 'duplicate', of: 'nonce' };
 const FULL: AcceptResult = { kind: 'full' };
 
-/** True for a clock reading: a non-negative safe integer of milliseconds. */
-function isClock(value: number): boolean {
-  return Number.isSafeInteger(value) && value >= 0;
-}
-
 /** True for a reservation end: a safe integer after `now`. */
 function isEnd(until: number, now: number): boolean {
   return Number.isSafeInteger(until) && until > now;
@@ -99,7 +95,7 @@ function isKey(value: unknown): value is string {
 
 /** Refuses a malformed accept call before anything is read or written. */
 function checkAcceptInput(input: AcceptInput, now: number): void {
-  if (!isClock(now)) throw new ReplayError('replay.clock');
+  if (!isClockReading(now)) throw new ReplayError('replay.clock');
   if (!isKey(input.webhookId) || !isEnd(input.idUntil, now)) throw new ReplayError('replay.input');
   const { nonce } = input;
   if (nonce !== undefined && (!isKey(nonce.key) || !isEnd(nonce.until, now))) {
@@ -121,7 +117,7 @@ export class ReplayState {
 
   /** @param options - restart anchor and optional per-store capacity */
   constructor(options: ReplayStateOptions) {
-    if (!isClock(options.createdAt)) throw new ReplayError('replay.clock');
+    if (!isClockReading(options.createdAt)) throw new ReplayError('replay.clock');
     const capacity = options.capacity ?? DEFAULT_REPLAY_CAPACITY;
     this.#ids = new ExpiringStore(capacity);
     this.#nonces = new ExpiringStore(capacity);

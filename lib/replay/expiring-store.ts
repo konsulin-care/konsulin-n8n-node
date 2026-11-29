@@ -3,6 +3,7 @@
  * evicts a live entry: when full, the caller is told there is no room. The
  * clock is injected (Unix milliseconds); no timers run.
  */
+import { checkCapacity } from './bounds';
 import { ReplayError } from './errors';
 
 interface Slot<V> {
@@ -30,7 +31,7 @@ export class ExpiringStore<V> {
 
   /** @param capacity - most keys held; a positive safe integer */
   constructor(capacity: number) {
-    if (!Number.isSafeInteger(capacity) || capacity < 1) throw new ReplayError('replay.capacity');
+    checkCapacity(capacity);
     this.capacity = capacity;
   }
 
