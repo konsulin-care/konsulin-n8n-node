@@ -29,8 +29,14 @@ function privateEd25519Pem(): string {
   return text(generateKeyPairSync('ed25519').privateKey.export({ format: 'pem', type: 'pkcs8' }));
 }
 
+/**
+ * A fresh X25519 private JWK with its members in a fixed order, so line
+ * numbers in serialized fixtures hold on every Node (22.16 exports crv, d,
+ * x, kty; 24 exports kty, crv, x, d).
+ */
 function privateJwk(): JsonWebKey {
-  return generateKeyPairSync('x25519').privateKey.export({ format: 'jwk' });
+  const jwk = generateKeyPairSync('x25519').privateKey.export({ format: 'jwk' });
+  return { kty: jwk.kty ?? '', crv: jwk.crv ?? '', x: jwk.x ?? '', d: jwk.d ?? '' };
 }
 
 describe('URL host allowlist', () => {

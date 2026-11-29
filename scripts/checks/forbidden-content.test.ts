@@ -1,4 +1,5 @@
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
+import type { JsonWebKey } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { createTempRepo, runCheck } from '../../test/helpers/temp-repo';
@@ -10,6 +11,12 @@ const S = 'https';
 function privatePem(): string {
   const pem = generateKeyPairSync('ed25519').privateKey.export({ format: 'pem', type: 'pkcs8' });
   return typeof pem === 'string' ? pem : pem.toString('utf8');
+}
+
+/** A private X25519 JWK with members in a fixed order (Node 22.16 exports another). */
+function privateJwk(): JsonWebKey {
+  const jwk = generateKeyPairSync('x25519').privateKey.export({ format: 'jwk' });
+  return { kty: jwk.kty ?? '', crv: jwk.crv ?? '', x: jwk.x ?? '', d: jwk.d ?? '' };
 }
 
 /** The base64 body line of a PEM block (what must never be printed). */
@@ -47,7 +54,7 @@ describe('forbidden-content check program', () => {
   );
 
   const pem = privatePem();
-  const jwk = generateKeyPairSync('x25519').privateKey.export({ format: 'jwk' });
+  const jwk = privateJwk();
   const token = randomBytes(18).toString('hex');
   it.each([
     [
