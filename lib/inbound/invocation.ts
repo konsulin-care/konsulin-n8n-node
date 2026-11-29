@@ -5,18 +5,19 @@
  * synchronous block that ends by reserving the delivery.
  */
 import { openBound } from '../envelope/open-bound';
+import type { OpenedBound } from '../envelope/open-bound';
 import type { ReplyContext, ReplyMode } from '../envelope/reply-context';
 import { sealReplyHandle } from '../envelope/reply-handle';
-import type { Reservation, SettleOutcome } from '../replay/replay-state';
 import { nonceKey, nonceRetention, webhookIdRetention } from '../replay/retention';
 import { verifyResultTicket } from '../tokens/result-ticket';
 import type { GatewayTokenClaims } from '../tokens/verify';
 import { authorizeInvocation } from './authorize';
 import type { InvocationSettings } from './config';
 import { decodeData } from './data-format';
+import { isDone, reserve, settlerOf } from './dedupe';
 import { parseInvocationBody } from './invocation-body';
 import type { InvocationBody } from './invocation-body';
-import { acceptance } from './outcome';
+import { acceptance, duplicate } from './outcome';
 import {
   capture,
   captureAsync,
@@ -61,15 +62,6 @@ interface Prepared {
   readonly body: InvocationBody | undefined;
   /** The result ticket; undefined when the body carries none. */
   readonly ticket: PendingTicket | undefined;
-}
-
-/** The settle of an accepted delivery: never throws, even if the clock does. */
-function settlerOf(deps: InboundDeps, reservation: Reservation): (outcome: SettleOutcome) => void {
-  return (outcome) => {
-    capture(() => {
-      deps.replay.settle(reservation, outcome, deps.now());
-    });
-  };
 }
 
 /** The gateway-asserted metadata, optional claims only when present. */
@@ -150,18 +142,32 @@ async function prepare(verified: VerifiedInvocation): Promise<Prepared> {
 }
 
 /**
- * Step 6, with no await from start to end: the shape, the ticket, the
- * bound envelope, `data`, the reply handle, then both reservations.
+ * The answer to a completed delivery: 200 duplicate for async, 409 for
+ * sync. On a both trigger the body shape decides, and a body of neither
+ * shape is refused as such.
  */
-function commit(verified: VerifiedInvocation, prepared: Prepared): InboundOutcome {
+function duplicateAnswer(
+  verified: VerifiedInvocation,
+  body: InvocationBody | undefined,
+): InboundOutcome {
+  const { accept } = verified.settings;
+  const mode = accept === 'both' ? body?.mode : accept;
+  if (mode === undefined) refuse(400, 'body.shape');
+  if (mode === 'sync') refuse(409, 'replay.duplicate');
+  return duplicate(200, verified.claims.webhookId);
+}
+
+/** Opens the bound envelope from the token sub to us for the service (400, 409, 413). */
+function openEnvelope(
+  verified: VerifiedInvocation,
+  envelope: string,
+  service: string,
+  nowMs: number,
+): OpenedBound {
   const { claims, settings, deps } = verified;
-  const { service, body } = prepared;
-  const nowMs = deps.now();
-  if (body === undefined) refuse(400, 'body.shape');
-  const ticket = checkTicket(prepared.ticket);
   const opened = capture(() =>
     openBound({
-      compact: body.envelope,
+      compact: envelope,
       privateKey: deps.encPrivateKey,
       expect: { from: claims.sub, to: settings.partyId, service },
       maxAgeSeconds: settings.maxAgeSeconds,
@@ -170,23 +176,37 @@ function commit(verified: VerifiedInvocation, prepared: Prepared): InboundOutcom
     }),
   );
   if (!opened.ok) throw envelopeRefusal(opened.error);
-  const { from, nonce } = opened.value;
-  const data = decodeData(opened.value.data, settings.dataFormat);
+  return opened.value;
+}
+
+/**
+ * Step 6, with no await from start to end: the duplicate lookup, the
+ * shape, the ticket, the bound envelope, the nonce, `data`, the reply
+ * handle, then both reservations at once.
+ */
+function commit(verified: VerifiedInvocation, prepared: Prepared): InboundOutcome {
+  const { claims, settings, deps } = verified;
+  const { service, body } = prepared;
+  const nowMs = deps.now();
+  if (isDone(deps, claims.webhookId, nowMs)) return duplicateAnswer(verified, body);
+  if (body === undefined) refuse(400, 'body.shape');
+  const ticket = checkTicket(prepared.ticket);
+  const opened = openEnvelope(verified, body.envelope, service, nowMs);
+  const key = nonceKey(opened.from, opened.nonce);
+  if (deps.replay.seen(key, nowMs)) refuse(400, 'envelope.nonce_replay');
+  const data = decodeData(opened.data, settings.dataFormat);
   const context = replyContext(body, ticket, verified, service);
   const reply = capture(() => sealReplyHandle(context, deps.encPrivateKey, settings.partyId));
   if (!reply.ok) throw replyRefusal(reply.error);
-  const result = deps.replay.accept(
+  const reservation = reserve(
+    deps,
     {
       webhookId: claims.webhookId,
       idUntil: webhookIdRetention(claims.exp, nowMs),
-      nonce: {
-        key: nonceKey(from, nonce),
-        until: nonceRetention(settings.maxAgeSeconds, nowMs),
-      },
+      nonce: { key, until: nonceRetention(settings.maxAgeSeconds, nowMs) },
     },
     nowMs,
   );
-  if (result.kind !== 'ok') refuse(503, 'replay.full');
   const meta = metaOf(claims, body.mode, service, verified.receivedAt, reply.value);
   const emit =
     'binary' in data
@@ -197,7 +217,7 @@ function commit(verified: VerifiedInvocation, prepared: Prepared): InboundOutcom
     immediate ? 'immediately' : 'deferred',
     claims.webhookId,
     emit,
-    settlerOf(deps, result.reservation),
+    settlerOf(deps, reservation),
   );
 }
 

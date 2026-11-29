@@ -83,3 +83,20 @@ export function acceptance(
     settle,
   });
 }
+
+/**
+ * The answer to a repeated delivery that already completed: the gateway
+ * counts it as delivered (200 for async, 202 for events), nothing is
+ * emitted and nothing is reserved.
+ */
+export function duplicate(status: 200 | 202, webhookId: string): InboundOutcome {
+  return Object.freeze({
+    status,
+    body: BODIES.duplicate,
+    contentType: 'application/json',
+    reason: 'replay.duplicate',
+    webhookId,
+    respond: 'now',
+    settle: settleNothing,
+  });
+}
