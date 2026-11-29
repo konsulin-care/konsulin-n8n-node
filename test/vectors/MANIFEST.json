@@ -1,5 +1,9 @@
 {
   "files": {
+    "rfc/rfc7518-ecdh-es.json": "6ca7bd6f9727a9d2ec8d97ea3d85289547f21f992d5f53c1aa12235bcbecbb2a",
+    "rfc/rfc8037-ed25519.json": "032d0624f0b77986c7f4c21df88b7a15febc4299a23456317545d66260090f47",
+    "rfc/rfc8037-x25519.json": "1eec8f483ae14013bcce2e30924c6b6f7c9cea9f2bc286600e29a1a01e2aa3db",
+    "rfc/rfc9449-ec-p256-thumbprint.json": "150661a10ae74b8130626169c679cd9a637b4ca7132efc8bc0128950cd99c632",
     "sdk-v0.1.1/bound-v1-decrypt.json": "f108f7c7818894b919ece71de29ab71c91b4d7aa803e6e60cc6d5c036d2c70dd",
     "sdk-v0.1.1/gateway-jwks.json": "5be1606a60ee1725e309d5ad8e7f9456537ba8a57c0ac64df74c56090da777e0",
     "sdk-v0.1.1/ks-delivery.json": "399d250297947a0254d61cc522c65b079e626c28165b354647ffcd01f20c16eb",

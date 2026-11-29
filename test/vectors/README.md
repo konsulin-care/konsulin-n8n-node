@@ -43,6 +43,29 @@ tests; it protects nothing, and no gateway, party or deployment uses it.
 The SHA-256 of each golden file equals the hash in the SDK's own
 `testdata/golden/MANIFEST.json`.
 
+## RFC vectors (`rfc/`)
+
+Transcribed by hand on 2026-11-29 from the RFC text served at
+https://www.rfc-editor.org/rfc/ (generator: RFC transcription). Each file
+names its source sections in a `source` member, and `rfc-vectors.test.ts`
+recomputes every transcribed value with `node:crypto` alone.
+
+| File                                  | Source                                  | Contents                                                                           |
+| ------------------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------- |
+| `rfc/rfc8037-ed25519.json`            | RFC 8037 A.1-A.4                        | Ed25519 private and public JWK, RFC 7638 thumbprint, deterministic JWS signature   |
+| `rfc/rfc8037-x25519.json`             | RFC 8037 A.6, RFC 7748 6.1              | X25519 recipient and ephemeral keys, example header, shared secret Z               |
+| `rfc/rfc7518-ecdh-es.json`            | RFC 7518 Appendix C                     | P-256 key pairs, ECDH-ES header with apu/apv, Z, Concat KDF inputs and derived key |
+| `rfc/rfc9449-ec-p256-thumbprint.json` | RFC 9449 4.2 (Figure 4), 6.1 (Figure 9) | EC P-256 public JWK and its stated RFC 7638 thumbprint (`jkt`)                     |
+
+Notes:
+
+- RFC 8037 A.6 does not state the recipient private key or a derived key.
+  The recipient private key is Bob's key from RFC 7748 Section 6.1, the
+  source A.6 draws on; no derived key is recorded (the Concat KDF is proven
+  by RFC 7518 Appendix C).
+- RFC 7638 itself only has an RSA example; the EC thumbprint comes from the
+  RFC 9449 example, whose `jkt` covers `crv`, `kty`, `x` and `y`.
+
 ### Re-mirroring procedure
 
 1. In an empty scratch directory with a scratch `GOPATH` and `GOMODCACHE`,
