@@ -14,6 +14,8 @@ import { createMinters } from './minters';
 import type { DeliveryInput, EventInput, ResultTicketInput } from './minters';
 import { PartyRegistry } from './parties';
 import type { PartyAuthFailure, PartyRegistration } from './parties';
+import { ResultEndpoint } from './results';
+import type { RecordedResult, TicketFailure } from './results';
 
 /** The default origin of the in-memory mock. */
 export const MOCK_ORIGIN = 'https://gateway.example.com';
@@ -30,6 +32,7 @@ const NO_STORE = { 'cache-control': 'no-store' };
 const WRITE_METHODS: ReadonlySet<string> = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const GENERIC_METHODS: ReadonlySet<string> = new Set(['GET', ...WRITE_METHODS]);
 const PARTY_JWKS_PATH = /^\/v1\/parties\/([^/]+)\/jwks$/;
+const RESULT_PATH = /^\/v1\/webhooks\/([^/]+)\/result$/;
 const ECHO_PATH = /^\/v1\/echo(?:\/.*)?$/;
 
 function decodeSegment(segment: string): string | undefined {
@@ -48,6 +51,7 @@ export class MockGateway {
   /** In-memory transport for lib/gateway; only {@link origin} is reachable. */
   readonly transport: Transport;
   readonly #parties = new PartyRegistry();
+  readonly #results = new ResultEndpoint(this.keys);
   readonly #minters;
   readonly #requests: MockRequest[] = [];
   readonly #authFailures: PartyAuthFailure[] = [];
@@ -72,6 +76,16 @@ export class MockGateway {
   /** Why each refused party token was refused, in order. */
   get authFailures(): readonly PartyAuthFailure[] {
     return [...this.#authFailures];
+  }
+
+  /** Results the result endpoint accepted, in order. */
+  get results(): readonly RecordedResult[] {
+    return [...this.#results.records];
+  }
+
+  /** Why each refused result ticket was refused, in order. */
+  get resultFailures(): readonly TicketFailure[] {
+    return [...this.#results.failures];
   }
 
   /** Forgets the request log. */
@@ -112,6 +126,8 @@ export class MockGateway {
     }
     const partyJwks = PARTY_JWKS_PATH.exec(path);
     if (method === 'GET' && partyJwks !== null) return this.#partyJwks(partyJwks[1] ?? '');
+    const result = RESULT_PATH.exec(path);
+    if (method === 'POST' && result !== null) return this.#result(result[1] ?? '', request);
     if (GENERIC_METHODS.has(method) && ECHO_PATH.test(path)) return this.#echo(request);
     return errorResponse(404, 'MOCK-NOT-FOUND', 'not found');
   }
@@ -121,6 +137,12 @@ export class MockGateway {
     const document = partyId === undefined ? undefined : this.#parties.jwks(partyId);
     if (document === undefined) return errorResponse(404, 'GW-PARTY-001', 'not found');
     return jsonResponse(200, document, NO_STORE);
+  }
+
+  #result(segment: string, request: MockRequest): MockResponse {
+    const webhookId = decodeSegment(segment);
+    if (webhookId === undefined) return errorResponse(404, 'MOCK-NOT-FOUND', 'not found');
+    return this.#results.handle(webhookId, request, this.nowMs());
   }
 
   /** Verifies the party token; undefined plus a logged reason when refused. */
