@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { EncodingError } from './errors';
-import { isJsonObject, ownMember, parseJsonObject } from './json';
+import { decodeUtf8, isJsonObject, ownMember, parseJsonObject, parseJsonValue } from './json';
 
 function codeOf(fn: () => unknown): string {
   try {
@@ -93,6 +93,51 @@ describe('parseJsonObject', () => {
       return;
     }
     throw new Error('expected a failure');
+  });
+});
+
+describe('decodeUtf8', () => {
+  it('decodes UTF-8 bytes and keeps a byte order mark', () => {
+    expect(decodeUtf8(utf8('café \u{1f600}'))).toBe('café \u{1f600}');
+    expect(decodeUtf8(utf8('\u{feff}x'))).toBe('\u{feff}x');
+    expect(decodeUtf8(new Uint8Array(0))).toBe('');
+  });
+
+  it.each([
+    ['invalid byte', [0x61, 0xff]],
+    ['overlong encoding', [0xc0, 0xaf]],
+    ['encoded surrogate', [0xed, 0xa0, 0x80]],
+    ['truncated sequence', [0xe2, 0x82]],
+  ])('rejects an %s', (_label, bytes) => {
+    expect(codeOf(() => decodeUtf8(Uint8Array.from(bytes)))).toBe('encoding.utf8');
+  });
+});
+
+describe('parseJsonValue', () => {
+  it.each([
+    ['object', '{"a":[1]}', { a: [1] }],
+    ['array', '[1,"x",null]', [1, 'x', null]],
+    ['string', ' "text" ', 'text'],
+    ['number', '42', 42],
+    ['boolean', 'false', false],
+    ['null', 'null', null],
+  ])('parses a top-level %s from a string or bytes', (_label, text, value) => {
+    expect(parseJsonValue(text)).toEqual(value);
+    expect(parseJsonValue(utf8(text))).toEqual(value);
+  });
+
+  it.each([
+    ['empty input', ''],
+    ['bare word', 'text'],
+    ['trailing garbage', '"a" x'],
+    ['byte order mark', '\u{feff}"a"'],
+  ])('rejects %s as invalid JSON', (_label, text) => {
+    expect(codeOf(() => parseJsonValue(text))).toBe('encoding.json');
+    expect(codeOf(() => parseJsonValue(utf8(text)))).toBe('encoding.json');
+  });
+
+  it('rejects invalid UTF-8 bytes', () => {
+    expect(codeOf(() => parseJsonValue(Uint8Array.from([0x22, 0xff, 0x22])))).toBe('encoding.utf8');
   });
 });
 
