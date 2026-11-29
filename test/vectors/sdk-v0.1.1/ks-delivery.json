@@ -1,0 +1,19 @@
+{
+  "name": "ks-delivery",
+  "claims": {
+    "aud": "pty-golden-engine",
+    "body_sha256": "83PW_glDeFK_dls7rursbFtICAWUegzLnrjMl9gevVE",
+    "exp": 1767226500,
+    "iat": 1767225600,
+    "iss": "gateway",
+    "listing_id": "lst-golden",
+    "payment_id": "pay-golden-delivery",
+    "purpose": "webhook-delivery",
+    "service": "svc-golden",
+    "sub": "pty-golden-sender",
+    "user_ref": "usr-golden",
+    "webhook_id": "wh-golden-delivery"
+  },
+  "body": "{\"invocation_id\":\"inv-golden\",\"kind\":\"delivery\"}",
+  "jwt": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVLZFFobWZvRGZtUW9BNVUzcDZFQUNlRS01aUhYVXQ2eTRuZjI4SVdSbVUiLCJ0eXAiOiJrcy1kZWxpdmVyeStqd3QifQ.eyJhdWQiOiJwdHktZ29sZGVuLWVuZ2luZSIsImJvZHlfc2hhMjU2IjoiODNQV19nbERlRktfZGxzN3J1cnNiRnRJQ0FXVWVnekxucmpNbDlnZXZWRSIsImV4cCI6MTc2NzIyNjUwMCwiaWF0IjoxNzY3MjI1NjAwLCJpc3MiOiJnYXRld2F5IiwibGlzdGluZ19pZCI6ImxzdC1nb2xkZW4iLCJwYXltZW50X2lkIjoicGF5LWdvbGRlbi1kZWxpdmVyeSIsInB1cnBvc2UiOiJ3ZWJob29rLWRlbGl2ZXJ5Iiwic2VydmljZSI6InN2Yy1nb2xkZW4iLCJzdWIiOiJwdHktZ29sZGVuLXNlbmRlciIsInVzZXJfcmVmIjoidXNyLWdvbGRlbiIsIndlYmhvb2tfaWQiOiJ3aC1nb2xkZW4tZGVsaXZlcnkifQ.YdvsK_s9Xk5EddYZi_r7VBOpWoqqNR-x7et4wxfOJLMzdJu9FciUjPbz8uKI2IVSS0nkt73wFOHzow6FHIbpAw"
+}

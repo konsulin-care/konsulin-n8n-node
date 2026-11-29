@@ -1,0 +1,11 @@
+{
+  "files": {
+    "sdk-v0.1.1/bound-v1-decrypt.json": "f108f7c7818894b919ece71de29ab71c91b4d7aa803e6e60cc6d5c036d2c70dd",
+    "sdk-v0.1.1/gateway-jwks.json": "5be1606a60ee1725e309d5ad8e7f9456537ba8a57c0ac64df74c56090da777e0",
+    "sdk-v0.1.1/ks-delivery.json": "399d250297947a0254d61cc522c65b079e626c28165b354647ffcd01f20c16eb",
+    "sdk-v0.1.1/ks-event-service-result.json": "2e2815cedcdb544cc116cbc0e63f455fac43338b3a29a6e32794f86588e8b72a",
+    "sdk-v0.1.1/ks-party.json": "6a8aa51c266423c64c39283bd77af820a6389ebc79bfb8ef8c59aa33235e6d3d",
+    "sdk-v0.1.1/ks-result.json": "e221edeace7669e0a8ff527501c843a314d839a90ccf024ffd0ac1e1be186658",
+    "sdk-v0.1.1/testonly-party-private.key": "5a7a0762f09c032d40420d44dabfdc00c750acc58f70c93fdd3892c86452fcd5"
+  }
+}
