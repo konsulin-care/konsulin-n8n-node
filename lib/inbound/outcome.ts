@@ -3,8 +3,9 @@
  * request content (token, envelope, ticket, nonce or data) can ever reach
  * a response; the reason code is for logs only.
  */
+import type { SettleOutcome } from '../replay/replay-state';
 import type { RefusalStatus } from './refusal';
-import type { InboundOutcome, InboundReason } from './types';
+import type { InboundEmit, InboundOutcome, InboundReason } from './types';
 
 /** The constant response bodies. */
 export const BODIES = Object.freeze({
@@ -50,5 +51,35 @@ export function rejection(
     ...withWebhookId(webhookId),
     respond: 'now',
     settle: settleNothing,
+  });
+}
+
+/** How an accepted request is answered. */
+export type Acceptance = 'immediately' | 'deferred';
+
+const ACCEPTANCES = {
+  immediately: { status: 200, body: BODIES.accepted, respond: 'now' },
+  deferred: { status: 500, body: BODIES.error, respond: 'deferred' },
+} as const;
+
+/**
+ * An accepted request: answered at once (200 accepted), or deferred to
+ * the workflow with the 500 fallback n8n answers if it never does.
+ *
+ * @param settle - reports the status finally sent, or `aborted`
+ */
+export function acceptance(
+  how: Acceptance,
+  webhookId: string,
+  emit: InboundEmit,
+  settle: (outcome: SettleOutcome) => void,
+): InboundOutcome {
+  return Object.freeze({
+    ...ACCEPTANCES[how],
+    contentType: 'application/json',
+    reason: 'accepted',
+    webhookId,
+    emit,
+    settle,
   });
 }

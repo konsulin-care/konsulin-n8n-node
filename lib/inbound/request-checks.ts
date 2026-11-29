@@ -27,12 +27,17 @@ function isJsonMediaType(value: unknown): boolean {
   return mediaType?.trim().toLowerCase() === 'application/json';
 }
 
+/** The latest time a Date can hold, in Unix milliseconds. */
+const MAX_DATE_MS = 8_640_000_000_000_000;
+
 /**
- * Refuses a receivedAt that is not a positive safe integer of milliseconds
- * (an adapter error, 500).
+ * Refuses a receivedAt that is not a whole number of milliseconds a Date
+ * can hold, after the epoch (an adapter error, 500).
  */
 export function checkReceivedAt(receivedAt: number): void {
-  if (!Number.isSafeInteger(receivedAt) || receivedAt <= 0) refuse(500, 'internal.received_at');
+  if (!Number.isSafeInteger(receivedAt) || receivedAt <= 0 || receivedAt > MAX_DATE_MS) {
+    refuse(500, 'internal.received_at');
+  }
 }
 
 /**

@@ -36,6 +36,15 @@ export function refuse(status: RefusalStatus, reason: InboundReason): never {
 export type Captured<T> =
   { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: unknown };
 
+/** Runs `fn` and captures its value or the error it threw. */
+export function capture<T>(fn: () => T): Captured<T> {
+  try {
+    return { ok: true, value: fn() };
+  } catch (error) {
+    return { ok: false, error };
+  }
+}
+
 /** Awaits `promise` and captures its value or the reason it rejected with. */
 export async function captureAsync<T>(promise: Promise<T>): Promise<Captured<T>> {
   try {

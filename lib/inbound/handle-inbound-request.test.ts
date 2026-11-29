@@ -69,7 +69,7 @@ describe('handleInbound: execution saving and configuration (500)', () => {
     expectRejected(outcome, 500, 'config.invalid');
   });
 
-  it.each([Number.NaN, 0, -1, 1.5, Number.POSITIVE_INFINITY])(
+  it.each([Number.NaN, 0, -1, 1.5, Number.POSITIVE_INFINITY, 8_640_000_000_000_001])(
     'refuses a receivedAt of %s',
     async (receivedAt) => {
       const outcome = await harness.run(unsigned({ receivedAt }));
