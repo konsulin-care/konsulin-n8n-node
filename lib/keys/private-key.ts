@@ -26,17 +26,23 @@ export interface ParsedPrivateKey {
   readonly publicJwk: PublicJwk;
 }
 
-/** Rebuilds the key from its raw private value; all public parts are derived. */
-function fromScalar(curve: KeyCurve, scalar: Uint8Array): ParsedPrivateKey {
-  const privateKey = privateKeyFromScalar(curve, scalar);
-  const publicKey = createPublicKey(privateKey);
-  return { curve, privateKey, publicKey, publicJwk: exportPublicJwk(publicKey) };
-}
-
-/** Requires a public key supplied with the private value to equal the derived one. */
-function assertSamePublicKey(parsed: ParsedPrivateKey, claimed: PublicJwk): void {
-  if (jwkThumbprint(claimed) !== jwkThumbprint(parsed.publicJwk)) {
-    throw new KeyError('keys.mismatch');
+/**
+ * Rebuilds the key from its raw private value, so every public part is
+ * derived, then zeroes that value. A public key supplied with the input
+ * (`claimed`, evaluated only once the value has proved valid) must equal
+ * the derived one.
+ */
+function rebuild(curve: KeyCurve, scalar: Buffer, claimed?: () => PublicJwk): ParsedPrivateKey {
+  try {
+    const privateKey = privateKeyFromScalar(curve, scalar);
+    const publicKey = createPublicKey(privateKey);
+    const publicJwk = exportPublicJwk(publicKey);
+    if (claimed !== undefined && jwkThumbprint(claimed()) !== jwkThumbprint(publicJwk)) {
+      throw new KeyError('keys.mismatch');
+    }
+    return { curve, privateKey, publicKey, publicJwk };
+  } finally {
+    scalar.fill(0);
   }
 }
 
@@ -49,17 +55,11 @@ function parseRaw(text: string, curve: KeyCurve): ParsedPrivateKey {
   if (curve === 'P-256') throw new KeyError('keys.format');
   const raw = attempt(() => decodeBase64(text));
   if (raw === undefined) throw new KeyError('keys.format');
-  try {
-    if (curve === 'Ed25519' && raw.length === 2 * SCALAR_BYTES) {
-      const parsed = fromScalar(curve, raw.subarray(0, SCALAR_BYTES));
-      const x = encodeBase64Url(raw.subarray(SCALAR_BYTES));
-      assertSamePublicKey(parsed, { crv: curve, kty: 'OKP', x });
-      return parsed;
-    }
-    return fromScalar(curve, raw);
-  } finally {
-    raw.fill(0);
+  if (curve === 'Ed25519' && raw.length === 2 * SCALAR_BYTES) {
+    const x = encodeBase64Url(raw.subarray(SCALAR_BYTES));
+    return rebuild(curve, raw.subarray(0, SCALAR_BYTES), () => ({ crv: curve, kty: 'OKP', x }));
   }
+  return rebuild(curve, raw);
 }
 
 /** Offset of the 32-byte private scalar in Node's SEC1 DER export (`30 LL 02 01 01 04 20`). */
@@ -95,26 +95,13 @@ function parsePem(text: string, curve: KeyCurve): ParsedPrivateKey {
   der.fill(0);
   if (loaded === undefined) throw new KeyError('keys.format');
   if (keyCurve(loaded) !== curve) throw new KeyError('keys.algorithm');
-  const scalar = privateScalar(loaded, curve);
-  try {
-    const parsed = fromScalar(curve, scalar);
-    assertSamePublicKey(parsed, exportPublicJwk(loaded));
-    return parsed;
-  } finally {
-    scalar.fill(0);
-  }
+  return rebuild(curve, privateScalar(loaded, curve), () => exportPublicJwk(loaded));
 }
 
 /** Private JWK: rebuilt from `d`; the claimed x (and y) must match. */
 function parseJwk(text: string, curve: KeyCurve): ParsedPrivateKey {
   const { scalar, claimed } = readPrivateJwk(text, curve);
-  try {
-    const parsed = fromScalar(curve, scalar);
-    assertSamePublicKey(parsed, claimed);
-    return parsed;
-  } finally {
-    scalar.fill(0);
-  }
+  return rebuild(curve, scalar, () => claimed);
 }
 
 /**
