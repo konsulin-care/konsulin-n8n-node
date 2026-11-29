@@ -8,6 +8,7 @@ import { sealReplyHandle } from '../envelope/reply-handle';
 import type { Reservation, SettleOutcome } from '../replay/replay-state';
 import { nonceKey, nonceRetention, webhookIdRetention } from '../replay/retention';
 import type { GatewayTokenClaims } from '../tokens/verify';
+import { authorizeInvocation } from './authorize';
 import type { InvocationSettings } from './config';
 import { decodeData } from './data-format';
 import { parseInvocationBody } from './invocation-body';
@@ -57,13 +58,14 @@ function metaOf(
 }
 
 /**
- * Accepts an invocation: parses the body, opens the bound envelope,
+ * Accepts an invocation: authorizes it, parses the body, opens the bound envelope,
  * decodes `data`, seals the reply handle and reserves the webhook id and
  * nonce.
  */
 export function handleInvocation(verified: VerifiedInvocation): InboundOutcome {
   const { claims, settings, deps } = verified;
-  const { service, partyId } = settings;
+  const { partyId } = settings;
+  const service = authorizeInvocation(claims, settings, deps);
   const parsed = parseInvocationBody(verified.body);
   if (parsed === undefined) refuse(400, 'body.shape');
   const nowMs = deps.now();
