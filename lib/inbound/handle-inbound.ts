@@ -14,10 +14,16 @@ import { handleEvent } from './event';
 import { handleInvocation } from './invocation';
 import { rejection } from './outcome';
 import { InboundRefusal, captureAsync, refuse, tokenRefusal } from './refusal';
-import { bearerToken, checkReceivedAt, checkRequest, checkWebhookIdHeader } from './request-checks';
+import {
+  bearerToken,
+  checkReceivedAt,
+  checkRequest,
+  checkWebhookIdHeader,
+  checkWebhookIdShape,
+} from './request-checks';
 import type { InboundConfig, InboundDeps, InboundOutcome, InboundRequest } from './types';
 
-/** What the pipeline learned that a refusal may report: the verified webhook id. */
+/** What the pipeline learned that a refusal may report: the verified, path-safe webhook id. */
 interface Trace {
   webhookId: string | undefined;
 }
@@ -65,6 +71,7 @@ async function run(
   const body = checkRequest(request);
   const token = bearerToken(request.headers);
   const claims = await verifyToken(token, body, settings, deps);
+  checkWebhookIdShape(claims.webhookId);
   trace.webhookId = claims.webhookId;
   checkWebhookIdHeader(request.headers, claims.webhookId);
   if (settings.kind === 'event') return handleEvent({ body, claims, settings, deps });
@@ -80,7 +87,8 @@ async function run(
  * 2. a bearer token (401);
  * 3. the token verified as `ks-delivery+jwt` (invocations) or
  *    `ks-event+jwt` (events) over the exact body (401; 503 when gateway
- *    keys are unavailable);
+ *    keys are unavailable), and its `webhook_id` one safe path segment
+ *    (401, reported without the id);
  * 4. a `Webhook-Id` header, if any, equal to the claim (401);
  * 5. invocations: service, sender policy (403), rate limit (429), and the
  *    result ticket verified ahead; events: an accepted purpose (403);

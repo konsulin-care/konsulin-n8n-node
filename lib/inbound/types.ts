@@ -144,6 +144,7 @@ export type InboundReason =
   | 'auth.bearer'
   | 'auth.webhook_id_header'
   | TokenErrorCode
+  | 'token.webhook_id_shape'
   | 'authz.service'
   | 'authz.sender'
   | 'authz.rate_limited'

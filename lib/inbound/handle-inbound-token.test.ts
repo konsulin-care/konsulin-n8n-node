@@ -125,6 +125,45 @@ describe('handleInbound: delivery token (401)', () => {
   });
 });
 
+describe('handleInbound: webhook_id shape (401)', () => {
+  // A result can only be posted to /v1/webhooks/{webhook_id}/result when the
+  // id is one safe path segment, so no other id is accepted at all.
+  const UNSAFE_IDS = [
+    ['a path', 'wh/../x'],
+    ['a space', 'wh test'],
+    ['a dot segment', '..'],
+    ['an encoded slash', 'wh%2Fx'],
+    ['a non-ASCII letter', 'wh-é'],
+    ['129 characters', 'w'.repeat(129)],
+  ] as const;
+
+  it.each(UNSAFE_IDS)('refuses an invocation whose webhook_id has %s', async (_label, id) => {
+    const outcome = await harness.run(harness.invocation({ webhookId: id }));
+    expectRefused(outcome, 401, 'token.webhook_id_shape');
+    expect(outcome.webhookId).toBeUndefined();
+  });
+
+  it.each(UNSAFE_IDS)('refuses an event whose webhook_id has %s', async (_label, id) => {
+    const outcome = await harness.run(harness.event({ webhookId: id }), { accept: 'event' });
+    expectRefused(outcome, 401, 'token.webhook_id_shape');
+  });
+
+  it('checks the shape before the Webhook-Id header', async () => {
+    const request = harness.invocation({ webhookId: 'wh test', headers: { 'webhook-id': 'x' } });
+    expectRefused(await harness.run(request), 401, 'token.webhook_id_shape');
+  });
+
+  it('accepts a 128-character id of every allowed character', async () => {
+    const id = `${'A-z.0_9:'.repeat(15)}ULID0123`;
+    expect(id).toHaveLength(128);
+    const outcome = await harness.run(harness.invocation({ webhookId: id }));
+    expect({ status: outcome.status, webhookId: outcome.webhookId }).toEqual({
+      status: 200,
+      webhookId: id,
+    });
+  });
+});
+
 describe('handleInbound: Webhook-Id header (401)', () => {
   it('refuses a Webhook-Id header that differs from the claim, naming the verified id', async () => {
     const request = harness.invocation({ headers: { 'webhook-id': 'wh-test-other' } });

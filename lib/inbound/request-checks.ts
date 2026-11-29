@@ -6,6 +6,7 @@
  * ever consulted.
  */
 import { timingSafeEqualString } from '../encoding/compare';
+import { isSafePathId } from '../gateway/request-url';
 import { refuse } from './refusal';
 import type { InboundHeaders, InboundRequest } from './types';
 
@@ -68,6 +69,17 @@ export function bearerToken(headers: InboundHeaders): string {
   const token = typeof value === 'string' ? BEARER.exec(value)?.[1] : undefined;
   if (token === undefined) refuse(401, 'auth.bearer');
   return token;
+}
+
+/**
+ * Step 3, after the signature: the verified `webhook_id` must be one safe
+ * path segment (1 to 128 of `A-Z a-z 0-9 . _ : -`, not a dot segment), or
+ * no result could ever be posted for it; gateway ids (ULIDs) always are.
+ *
+ * @throws InboundRefusal 401 `token.webhook_id_shape`
+ */
+export function checkWebhookIdShape(webhookId: string): void {
+  if (!isSafePathId(webhookId)) refuse(401, 'token.webhook_id_shape');
 }
 
 /**
