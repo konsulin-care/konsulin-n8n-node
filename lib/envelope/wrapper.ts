@@ -31,3 +31,6 @@ export const MAX_DATA_CHARS = 524_288;
 
 /** Largest decoded `data` accepted, in bytes (decision C2: 384 KiB). */
 export const MAX_DATA_BYTES = 393_216;
+
+/** Random bytes in a sealed nonce (128 bits, 22 base64url characters). */
+export const NONCE_BYTES = 16;

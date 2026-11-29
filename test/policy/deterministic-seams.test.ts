@@ -29,13 +29,17 @@ function sourcesNaming(identifier: string): string[] {
 }
 
 const SEAMS: Readonly<Record<string, readonly string[]>> = {
-  sealJweWith: ['lib/jwe/seal.ts'],
+  sealJweWith: ['lib/jwe/seal.ts', 'lib/envelope/seal-bound.ts'],
+  sealBoundWith: ['lib/envelope/seal-bound.ts'],
 };
 
 describe('deterministic seal seams', () => {
-  it.each(Object.entries(SEAMS))('%s is named only by its own module', (seam, allowed) => {
-    expect(sourcesNaming(seam)).toEqual([...allowed].sort());
-  });
+  it.each(Object.entries(SEAMS))(
+    '%s is named only by the modules that define or wrap it',
+    (seam, allowed) => {
+      expect(sourcesNaming(seam)).toEqual([...allowed].sort());
+    },
+  );
 
   it('finds the shipped sources it scans', () => {
     expect(shippedSources()).toContain('lib/jwe/open.ts');
