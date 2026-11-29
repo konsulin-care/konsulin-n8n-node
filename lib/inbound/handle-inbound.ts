@@ -9,9 +9,9 @@ import { isX25519Key } from '../jwe/agreement';
 import { verifyGatewayToken } from '../tokens/verify';
 import type { GatewayTokenClaims } from '../tokens/verify';
 import { readInboundConfig } from './config';
+import type { InboundSettings } from './config';
 import { handleEvent } from './event';
 import { handleInvocation } from './invocation';
-import type { InboundSettings } from './config';
 import { rejection } from './outcome';
 import { InboundRefusal, captureAsync, refuse, tokenRefusal } from './refusal';
 import { bearerToken, checkReceivedAt, checkRequest, checkWebhookIdHeader } from './request-checks';
@@ -53,6 +53,7 @@ async function verifyToken(
   return result.value;
 }
 
+/** Steps 0 to 4, then the invocation or event part. */
 async function run(
   request: InboundRequest,
   config: InboundConfig,
@@ -72,13 +73,27 @@ async function run(
 
 /**
  * Runs the trigger pipeline on one request. Steps, first failure wins:
- * execution saving disabled (else 500) and a valid configuration (500);
- * POST `application/json` with no Content-Encoding and at most 1 MiB
- * (400, 413); a bearer token (401); the token verified as the configured
- * kind over the exact body (401, or 503 when gateway keys are
- * unavailable); a `Webhook-Id` header, if any, equal to the claim (401).
- * Refusals carry a constant body and a reason code, plus the webhook id
- * once the token has verified.
+ *
+ * 0. execution saving disabled, a valid configuration and key (else 500);
+ * 1. POST `application/json`, no Content-Encoding, a raw body (400), at
+ *    most 1 MiB (413);
+ * 2. a bearer token (401);
+ * 3. the token verified as `ks-delivery+jwt` (invocations) or
+ *    `ks-event+jwt` (events) over the exact body (401; 503 when gateway
+ *    keys are unavailable);
+ * 4. a `Webhook-Id` header, if any, equal to the claim (401);
+ * 5. invocations: service, sender policy (403), rate limit (429), and the
+ *    result ticket verified ahead; events: an accepted purpose (403);
+ * 6. with no await: the duplicate lookup (503 in flight; done: async 200
+ *    duplicate, sync 409, event 202 duplicate), the body shape (400), the
+ *    ticket (401, 503), the bound envelope (400, 409 pre-restart, 413),
+ *    the nonce (400), `data` (400), the reply handle (413), then the
+ *    reservation (503 when full);
+ * 7. accepted: async immediately 200, async node and sync deferred to the
+ *    workflow, event 202.
+ *
+ * Refusals carry a constant body, a reason code and, once the token has
+ * verified, the webhook id; their settle does nothing. Never rejects.
  *
  * @param request - the request as received (raw bytes, lower-case headers)
  * @param config - the trigger configuration, validated here
