@@ -180,13 +180,24 @@ export function findPrivateKeyMaterial(path: string, text: string): Finding[] {
   return findings;
 }
 
-/** Rule `forbidden-file`: env files, key files and the local denylist are never tracked. */
+/** Files that are never tracked, wherever they sit. */
+const ALWAYS_FORBIDDEN: ReadonlySet<string> = new Set([
+  '.env',
+  // The maintainer's local denylist.
+  '.forbidden-local.txt',
+  // gitleaks would honour it and suppress findings beyond the config allowlist.
+  '.gitleaksignore',
+]);
+
+/**
+ * Rule `forbidden-file`: env files, key files, the local denylist and
+ * gitleaks ignore files are never tracked (key files may sit in test/vectors/).
+ */
 export function findForbiddenFile(path: string): Finding[] {
   const name = basename(path);
-  const envOrDenylist =
-    name === '.env' || name.startsWith('.env.') || name === '.forbidden-local.txt';
+  const always = ALWAYS_FORBIDDEN.has(name) || name.startsWith('.env.');
   const keyFile = /\.(?:pem|key|p12|pfx)$/i.test(name) || name.startsWith('id_');
-  return envOrDenylist || (keyFile && !isVectorPath(path))
+  return always || (keyFile && !isVectorPath(path))
     ? [{ path, line: 0, rule: 'forbidden-file' }]
     : [];
 }

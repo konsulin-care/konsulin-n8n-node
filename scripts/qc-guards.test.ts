@@ -1,0 +1,86 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+
+import { QC_TIMEOUT, qc, repoGit, stagedIndex } from '../test/helpers/qc';
+
+const SLOW = QC_TIMEOUT;
+
+describe('qc.sh --secrets', () => {
+  const scratch = mkdtempSync(join(tmpdir(), 'qc-guards-'));
+  afterAll(() => {
+    rmSync(scratch, { recursive: true, force: true });
+  });
+
+  it(
+    'scans full history, the work tree and every tracked file in all scope',
+    () => {
+      const run = qc(['--secrets'], { QC_SCOPE: 'all' });
+      expect(run.status, run.stdout + run.stderr).toBe(0);
+      expect(run.stdout).toContain('gitleaks: full history');
+      expect(run.stdout).toContain('gitleaks: working tree');
+      expect(run.stdout).toMatch(/forbidden-content: checked \d+ file\(s\)/);
+    },
+    SLOW,
+  );
+
+  it(
+    'checks only the staged changes in staged scope and fails a staged env file',
+    () => {
+      const env = stagedIndex(join(scratch, 'env-index'), { '.env': 'PLACEHOLDER=1\n' });
+      const run = qc(['--secrets'], env);
+      expect(run.status).not.toBe(0);
+      expect(run.stdout).toContain('scope: staged');
+      expect(run.stdout).toContain('gitleaks: staged changes');
+      expect(run.stderr).toContain('forbidden-content: .env: forbidden-file');
+      expect(run.stderr).toContain('qc: FAILED: secrets');
+    },
+    SLOW,
+  );
+
+  it(
+    'scans only QC_PUSH_RANGE when it is set, and checks every tracked file',
+    () => {
+      const run = qc(['--secrets'], { QC_PUSH_RANGE: 'HEAD~1..HEAD' });
+      expect(run.status, run.stdout + run.stderr).toBe(0);
+      expect(run.stdout).toContain('gitleaks: commits HEAD~1..HEAD');
+      expect(run.stdout).not.toContain('gitleaks: full history');
+      expect(run.stdout).toMatch(/forbidden-content: checked \d+ file\(s\)/);
+    },
+    SLOW,
+  );
+
+  it(
+    'refuses a QC_PUSH_RANGE that carries options',
+    () => {
+      const run = qc(['--secrets'], { QC_PUSH_RANGE: 'HEAD --output=x' });
+      expect(run.status).not.toBe(0);
+      expect(run.stderr).toContain('invalid revisions');
+    },
+    SLOW,
+  );
+
+  it(
+    'computes the range from the pre-push ref list when QC_PUSH_STDIN=1',
+    () => {
+      const local = repoGit(['rev-parse', 'HEAD']);
+      const remote = repoGit(['rev-parse', 'HEAD~1']);
+      const refs = `refs/heads/x ${local} refs/heads/x ${remote}\n`;
+      const run = qc(['--secrets'], { QC_PUSH_STDIN: '1' }, refs);
+      expect(run.status, run.stdout + run.stderr).toBe(0);
+      expect(run.stdout).toContain(`gitleaks: commits ${remote}..${local}`);
+    },
+    SLOW,
+  );
+
+  it(
+    'falls back to the full history when the pre-push ref list is empty',
+    () => {
+      const run = qc(['--secrets'], { QC_PUSH_STDIN: '1' }, '');
+      expect(run.status, run.stdout + run.stderr).toBe(0);
+      expect(run.stdout).toContain('gitleaks: full history');
+    },
+    SLOW,
+  );
+});

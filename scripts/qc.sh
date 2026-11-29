@@ -30,7 +30,8 @@ Default checks:
   --typecheck  tsc --noEmit over the whole project
   --lines      at most 300 lines per tracked text file (staged scope: staged
                blobs); package-lock.json and test/vectors/ are exempt
-  --secrets    gitleaks and the forbidden-content check (arrives in T02)
+  --secrets    gitleaks (staged changes, pushed commits, or full history plus
+               work tree; always redacted) and the forbidden-content check
   --audit      npm audit --audit-level=high over the full dependency tree
   --test       vitest run with coverage thresholds
   --build      clean dist/, compile tsconfig.build.json, copy icons
@@ -46,6 +47,10 @@ Other:
 Environment:
   QC_SCOPE=staged|all  file scope for --format, --lint and --lines. Default:
                        staged when LEFTHOOK or GIT_INDEX_FILE is set, else all.
+  QC_PUSH_RANGE=<revs> --secrets scans only these commits with gitleaks, e.g.
+                       <remote-sha>..<local-sha> (forbidden content: all files)
+  QC_PUSH_STDIN=1      --secrets derives QC_PUSH_RANGE from git's pre-push ref
+                       list on stdin (lefthook pre-push); empty = full history
 EOF
 }
 
@@ -212,7 +217,26 @@ check_lines() {
   run_check lines --scope "$QC_SCOPE"
 }
 
-check_secrets() { not_implemented secrets T02; }
+# gitleaks over the pushed commits (QC_PUSH_RANGE, or derived from the
+# pre-push stdin), the staged changes, or full history plus work tree; then
+# the forbidden-content check over the staged blobs or every tracked file.
+check_secrets() {
+  local range=${QC_PUSH_RANGE:-}
+  if [ -z "$range" ] && [ "${QC_PUSH_STDIN:-}" = 1 ]; then
+    range=$(bash scripts/lib/push-range.sh) || die "cannot read the pre-push ref list"
+  fi
+  if [ -n "$range" ]; then
+    bash scripts/lib/secrets-scan.sh .gitleaks.toml range "$range"
+    run_check forbidden-content --scope all
+  elif [ "$QC_SCOPE" = staged ]; then
+    bash scripts/lib/secrets-scan.sh .gitleaks.toml staged
+    run_check forbidden-content --scope staged
+  else
+    bash scripts/lib/secrets-scan.sh .gitleaks.toml all
+    run_check forbidden-content --scope all
+  fi
+}
+
 check_pack() { not_implemented pack T02; }
 check_actions() { not_implemented actions T03; }
 check_e2e() { not_implemented e2e T12; }

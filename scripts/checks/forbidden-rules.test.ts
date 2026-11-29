@@ -132,6 +132,7 @@ describe('forbidden files', () => {
       'id_ed25519',
       'home/id_rsa.pub',
       '.forbidden-local.txt',
+      '.gitleaksignore',
       'test/vectors/.env',
     ]) {
       expect(rules(findForbiddenFile(path)), path).toEqual(['0:forbidden-file']);
