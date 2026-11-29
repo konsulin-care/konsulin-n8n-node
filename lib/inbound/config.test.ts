@@ -61,6 +61,18 @@ describe('readInboundConfig: invocation modes', () => {
     });
   });
 
+  it.each(['sync', 'both'])(
+    'ignores the respond member of %s, which n8n omits as a hidden parameter',
+    (accept) => {
+      for (const respond of [undefined, null, 'later']) {
+        expect(readInboundConfig(config({ accept, respond })), String(respond)).toMatchObject({
+          accept,
+          respond: 'node',
+        });
+      }
+    },
+  );
+
   it('keeps respond node for async', () => {
     expect(readInboundConfig(config({ respond: 'node' }))).toMatchObject({ respond: 'node' });
   });
@@ -94,6 +106,7 @@ describe('readInboundConfig: invocation modes', () => {
     ['a fractional rate limit', { maxPerSenderPerMinute: 1.5 }],
     ['a string rate limit', { maxPerSenderPerMinute: '5' }],
     ['an unknown respond mode', { respond: 'later' }],
+    ['a missing respond mode for async', { respond: undefined }],
     ['a zero window', { maxAgeSeconds: 0 }],
     ['a window over 900 s', { maxAgeSeconds: 901 }],
     ['a fractional window', { maxAgeSeconds: 1.5 }],

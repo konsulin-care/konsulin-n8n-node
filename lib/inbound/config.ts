@@ -89,7 +89,8 @@ function readInvocation(config: LooseConfig, partyId: string): InvocationSetting
     isNonEmptyString(service) &&
     senders !== undefined &&
     isOptionalCount(maxPerSenderPerMinute) &&
-    RESPOND_MODES.includes(respond) &&
+    // Only async reads the respond mode; sync and both always answer from the workflow.
+    (accept !== 'async' || RESPOND_MODES.includes(respond)) &&
     maxAgeSeconds !== undefined &&
     DATA_FORMATS.includes(dataFormat);
   if (!valid) return undefined;
@@ -112,7 +113,8 @@ function readInvocation(config: LooseConfig, partyId: string): InvocationSetting
  * id; invocations (async, sync, both) need a non-empty `service`, an
  * allowlist of at least one non-empty id or the explicit any-sender
  * policy, an optional non-negative integer rate limit, a known respond
- * mode (forced to `node` for sync and both), a window of 1 to 900 s
+ * mode for async (sync and both ignore it and always use `node`, since
+ * n8n omits the hidden parameter), a window of 1 to 900 s
  * (default 300) and a known data format; events need at least one of the
  * four gateway event purposes. Members a mode does not use are ignored.
  *

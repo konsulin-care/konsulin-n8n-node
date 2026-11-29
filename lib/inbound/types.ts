@@ -50,8 +50,8 @@ export interface InboundConfig {
   readonly senderPolicy: SenderPolicy;
   /** Invocations: per-sender limit per minute; 0 or absent disables it. */
   readonly maxPerSenderPerMinute?: number;
-  /** Async only; sync and both always answer from the workflow. */
-  readonly respond: RespondMode;
+  /** Async only (required there); sync and both ignore it and answer from the workflow. */
+  readonly respond?: RespondMode;
   /** Wrapper freshness window in SECONDS, 1 to 900; default 300. */
   readonly maxAgeSeconds?: number;
   readonly dataFormat: DataFormat;

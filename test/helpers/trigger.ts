@@ -10,6 +10,7 @@ import { EventEmitter } from 'node:events';
 import { randomBytes } from 'node:crypto';
 import type { KeyObject } from 'node:crypto';
 
+import { NodeHelpers } from 'n8n-workflow';
 import type {
   IBinaryData,
   INode,
@@ -21,6 +22,7 @@ import type {
   NodeParameterValueType,
 } from 'n8n-workflow';
 
+import { triggerProperties } from '../../nodes/KonsulinTrigger/description';
 import type { TriggerContext } from '../../nodes/KonsulinTrigger/webhook';
 import { runTriggerWebhook } from '../../nodes/KonsulinTrigger/webhook';
 import { createMockGateway } from '../mock-gateway/mock-gateway';
@@ -162,8 +164,26 @@ export class TriggerHarness {
     parameters: {},
   };
 
+  /**
+   * The parameters as n8n holds them for the node: defaults applied and
+   * parameters hidden for the chosen mode left out (as in a Workflow).
+   */
+  effectiveParameters(): INodeParameters {
+    const effective = NodeHelpers.getNodeParameters(
+      triggerProperties,
+      this.parameters,
+      true,
+      false,
+      this.node,
+      null,
+    );
+    if (effective === null) throw new Error('n8n returned no parameters');
+    return effective;
+  }
+
   /** The fake webhook context for one request and response. */
   context(request: unknown, response: unknown): TriggerContext {
+    const parameters = this.effectiveParameters();
     const log =
       (level: LogLine['level']) =>
       (message: string, meta?: unknown): void => {
@@ -179,7 +199,7 @@ export class TriggerHarness {
       getRequestObject: () => request,
       getResponseObject: () => response,
       getNodeParameter: (name: string, fallback?: NodeParameterValueType) =>
-        Object.hasOwn(this.parameters, name) ? (this.parameters[name] ?? null) : (fallback ?? null),
+        Object.hasOwn(parameters, name) ? (parameters[name] ?? null) : (fallback ?? null),
       getCredentials: <T extends object>(): Promise<T> => Promise.resolve(this.credential as T),
       getWorkflowSettings: () => this.settings,
       getNode: () => this.node,
