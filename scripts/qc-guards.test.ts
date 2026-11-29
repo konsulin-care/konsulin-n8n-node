@@ -1,14 +1,18 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { QC_TIMEOUT, qc, repoGit, stagedIndex } from '../test/helpers/qc';
 
 const SLOW = QC_TIMEOUT;
 
 describe('qc.sh --secrets', () => {
-  const scratch = mkdtempSync(join(tmpdir(), 'qc-guards-'));
+  // Created in a hook, not at collection, so a filtered run leaves nothing behind.
+  let scratch = '';
+  beforeAll(() => {
+    scratch = mkdtempSync(join(tmpdir(), 'qc-guards-'));
+  });
   afterAll(() => {
     rmSync(scratch, { recursive: true, force: true });
   });
