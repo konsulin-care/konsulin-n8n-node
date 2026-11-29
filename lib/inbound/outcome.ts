@@ -55,16 +55,18 @@ export function rejection(
 }
 
 /** How an accepted request is answered. */
-export type Acceptance = 'immediately' | 'deferred';
+export type Acceptance = 'immediately' | 'deferred' | 'received';
 
 const ACCEPTANCES = {
-  immediately: { status: 200, body: BODIES.accepted, respond: 'now' },
-  deferred: { status: 500, body: BODIES.error, respond: 'deferred' },
+  immediately: { status: 200, body: BODIES.accepted, respond: 'now', reason: 'accepted' },
+  deferred: { status: 500, body: BODIES.error, respond: 'deferred', reason: 'accepted' },
+  received: { status: 202, body: BODIES.received, respond: 'now', reason: 'received' },
 } as const;
 
 /**
- * An accepted request: answered at once (200 accepted), or deferred to
- * the workflow with the 500 fallback n8n answers if it never does.
+ * An accepted request: an invocation answered at once (200 accepted) or
+ * deferred to the workflow with the 500 fallback n8n answers if it never
+ * does, or a gateway event (202 received).
  *
  * @param settle - reports the status finally sent, or `aborted`
  */
@@ -77,7 +79,6 @@ export function acceptance(
   return Object.freeze({
     ...ACCEPTANCES[how],
     contentType: 'application/json',
-    reason: 'accepted',
     webhookId,
     emit,
     settle,

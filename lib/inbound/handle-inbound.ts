@@ -9,6 +9,7 @@ import { isX25519Key } from '../jwe/agreement';
 import { verifyGatewayToken } from '../tokens/verify';
 import type { GatewayTokenClaims } from '../tokens/verify';
 import { readInboundConfig } from './config';
+import { handleEvent } from './event';
 import { handleInvocation } from './invocation';
 import type { InboundSettings } from './config';
 import { rejection } from './outcome';
@@ -65,7 +66,7 @@ async function run(
   const claims = await verifyToken(token, body, settings, deps);
   trace.webhookId = claims.webhookId;
   checkWebhookIdHeader(request.headers, claims.webhookId);
-  if (settings.kind === 'event') return refuse(500, 'internal.unexpected');
+  if (settings.kind === 'event') return handleEvent({ body, claims, settings, deps });
   return await handleInvocation({ body, claims, receivedAt: request.receivedAt, settings, deps });
 }
 
