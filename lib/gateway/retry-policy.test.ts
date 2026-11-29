@@ -6,6 +6,7 @@ import {
   classifyStatus,
   isRetryableStatus,
   parseErrorCode,
+  withRetries,
 } from './retry-policy';
 
 const bytes = (text: string): Buffer => Buffer.from(text, 'utf8');
@@ -93,5 +94,60 @@ describe('parseErrorCode', () => {
 
   it('is undefined for invalid UTF-8', () => {
     expect(parseErrorCode(Buffer.from([0x7b, 0xff, 0x7d]))).toBeUndefined();
+  });
+});
+
+describe('withRetries', () => {
+  function recorder(): { sleep: (ms: number) => Promise<void>; slept: number[] } {
+    const slept: number[] = [];
+    return {
+      slept,
+      sleep: (ms) => {
+        slept.push(ms);
+        return Promise.resolve();
+      },
+    };
+  }
+
+  it('returns the first final answer without sleeping', async () => {
+    const { sleep, slept } = recorder();
+    const attempts: number[] = [];
+    const result = await withRetries(sleep, (attempt) => {
+      attempts.push(attempt);
+      return Promise.resolve('done');
+    });
+    expect(result).toBe('done');
+    expect(attempts).toEqual([1]);
+    expect(slept).toEqual([]);
+  });
+
+  it('retries with 500 then 1500 ms between attempts, then gives up', async () => {
+    const { sleep, slept } = recorder();
+    const attempts: number[] = [];
+    const result = await withRetries<string>(sleep, (attempt) => {
+      attempts.push(attempt);
+      return Promise.resolve(undefined);
+    });
+    expect(result).toBeUndefined();
+    expect(attempts).toEqual([1, 2, 3]);
+    expect(slept).toEqual([500, 1500]);
+  });
+
+  it('stops at the attempt that answers', async () => {
+    const { sleep, slept } = recorder();
+    const result = await withRetries(sleep, (attempt) =>
+      Promise.resolve(attempt === 2 ? attempt : undefined),
+    );
+    expect(result).toBe(2);
+    expect(slept).toEqual([500]);
+  });
+
+  it('lets a throw from an attempt end the loop', async () => {
+    const { sleep } = recorder();
+    const failure = new Error('terminal');
+    const outcome = await withRetries(sleep, () => Promise.reject(failure)).catch(
+      (error: unknown) => error,
+    );
+    expect(outcome).toBe(failure);
   });
 });

@@ -10,16 +10,21 @@ import type { KeyObject } from 'node:crypto';
 import { attempt } from '../errors';
 import type { JwsAlgorithm } from '../jws/sign';
 import { mintPartyToken } from '../tokens/party';
-import { GatewayError, GatewayRequestError, GatewayUnavailableError } from './errors';
+import {
+  GatewayError,
+  GatewayRequestError,
+  GatewayUnavailableError,
+  PaymentRequiredError,
+} from './errors';
 import { newIdempotencyKey, validateIdempotencyKey } from './idempotency';
 import type { RandomBytes } from './idempotency';
 import { positiveIntegerOption } from './options';
 import { buildGatewayUrl } from './request-url';
 import type { QueryParam } from './request-url';
-import { classifyStatus, parseErrorCode } from './retry-policy';
+import { MAX_ATTEMPTS, classifyStatus, parseErrorCode, withRetries } from './retry-policy';
 import type { Sleep } from './retry-policy';
 import { DEFAULT_TIMEOUT_MS, MAX_RESPONSE_BYTES, sendAttempt } from './transport';
-import type { HttpMethod, Transport } from './transport';
+import type { HttpMethod, HttpResponse, Transport } from './transport';
 
 /** Largest JSON request body sent, in bytes (1 MiB). */
 export const MAX_REQUEST_BODY_BYTES = 1_048_576;
@@ -85,12 +90,35 @@ function decodeBody(bytes: Buffer): unknown {
 }
 
 /**
- * Sends a party-authenticated request.
+ * The result of a complete answer: the 2xx response, or undefined to retry
+ * (429, 5xx).
+ *
+ * @throws PaymentRequiredError for 402; GatewayRequestError for any other status
+ */
+function finalAnswer(response: HttpResponse): SignedResponse | undefined {
+  const { status, body } = response;
+  switch (classifyStatus(status)) {
+    case 'ok':
+      return { status, body: decodeBody(body) };
+    case 'retry':
+      return undefined;
+    case 'payment_required':
+      throw new PaymentRequiredError(parseErrorCode(body));
+    case 'terminal':
+      throw new GatewayRequestError(status, parseErrorCode(body));
+  }
+}
+
+/**
+ * Sends a party-authenticated request: at most three attempts, retrying
+ * failures in transit, 429 and 5xx after 500 ms and 1500 ms (injected
+ * sleep); 2xx is returned, 402 and every other status end it.
  *
  * @throws GatewayError `gateway.origin`, `gateway.path`, `gateway.input` or
  *   `gateway.idempotency_key` before any request; TokenError when the key
- *   does not fit `alg`; GatewayRequestError for a refusal;
- *   GatewayUnavailableError when no final answer came
+ *   does not fit `alg`; PaymentRequiredError (402); GatewayRequestError for
+ *   another refusal; GatewayUnavailableError when no attempt got a final
+ *   answer; GatewayError `gateway.response_size` or `gateway.transport`
  */
 export async function signedRequest(
   input: SignedRequestInput,
@@ -111,34 +139,32 @@ export async function signedRequest(
       : validateIdempotencyKey(input.idempotencyKey);
   const timeoutMs = positiveIntegerOption(deps.timeoutMs, DEFAULT_TIMEOUT_MS);
 
-  const token = mintPartyToken({
-    partyId: deps.partyId,
-    kid: deps.kid,
-    key: deps.key,
-    alg: deps.alg,
-    now: deps.nowMs() / 1000,
+  let lastStatus: number | undefined;
+  const response = await withRetries(deps.sleep, async () => {
+    // A fresh token (and jti) per attempt; the key and body bytes never change.
+    const token = mintPartyToken({
+      partyId: deps.partyId,
+      kid: deps.kid,
+      key: deps.key,
+      alg: deps.alg,
+      now: deps.nowMs() / 1000,
+    });
+    const outcome = await sendAttempt(deps.transport, {
+      method,
+      url,
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${token}`,
+        ...(idempotencyKey === undefined ? {} : { 'Idempotency-Key': idempotencyKey }),
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      },
+      ...(body === undefined ? {} : { body }),
+      timeoutMs,
+      maxResponseBytes: MAX_RESPONSE_BYTES,
+    });
+    lastStatus = outcome.kind === 'response' ? outcome.response.status : undefined;
+    return outcome.kind === 'response' ? finalAnswer(outcome.response) : undefined;
   });
-  const outcome = await sendAttempt(deps.transport, {
-    method,
-    url,
-    headers: {
-      Accept: 'application/json',
-      Authorization: `Bearer ${token}`,
-      ...(idempotencyKey === undefined ? {} : { 'Idempotency-Key': idempotencyKey }),
-      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
-    },
-    ...(body === undefined ? {} : { body }),
-    timeoutMs,
-    maxResponseBytes: MAX_RESPONSE_BYTES,
-  });
-  if (outcome.kind === 'in_transit') throw new GatewayUnavailableError(1, undefined);
-  const { status, body: responseBody } = outcome.response;
-  if (classifyStatus(status) !== 'ok') {
-    throw new GatewayRequestError(status, parseErrorCode(responseBody));
-  }
-  return {
-    status,
-    body: decodeBody(responseBody),
-    ...(idempotencyKey === undefined ? {} : { idempotencyKey }),
-  };
+  if (response === undefined) throw new GatewayUnavailableError(MAX_ATTEMPTS, lastStatus);
+  return { ...response, ...(idempotencyKey === undefined ? {} : { idempotencyKey }) };
 }

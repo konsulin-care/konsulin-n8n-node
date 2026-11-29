@@ -50,3 +50,21 @@ export function parseErrorCode(body: Uint8Array): string | undefined {
   const code = ownMember(error, 'code');
   return typeof code === 'string' && ERROR_CODE.test(code) ? code : undefined;
 }
+
+/**
+ * Runs `run` for attempt 1, 2 and 3, sleeping {@link RETRY_DELAYS_MS}
+ * before attempts 2 and 3, until it returns a value (a final answer). Its
+ * throws end the loop. Returns undefined when every attempt asked for a
+ * retry.
+ */
+export async function withRetries<T>(
+  sleep: Sleep,
+  run: (attempt: number) => Promise<T | undefined>,
+): Promise<T | undefined> {
+  for (const [index, delayMs] of [0, ...RETRY_DELAYS_MS].entries()) {
+    if (index > 0) await sleep(delayMs);
+    const result = await run(index + 1);
+    if (result !== undefined) return result;
+  }
+  return undefined;
+}
