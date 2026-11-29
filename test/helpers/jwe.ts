@@ -5,6 +5,7 @@
  */
 import {
   createCipheriv,
+  createDecipheriv,
   createHash,
   createPublicKey,
   diffieHellman,
@@ -103,6 +104,54 @@ export function craftJwe(recipient: KeyObject, options: CraftOptions = {}): stri
     ciphertext.toString('base64url'),
     cipher.getAuthTag().toString('base64url'),
   ].join('.');
+}
+
+/** What {@link referenceOpen} found in a compact JWE. */
+export interface ReferenceOpened {
+  /** The decoded protected header JSON text, exactly as sealed. */
+  readonly headerJson: string;
+  readonly ivBytes: number;
+  readonly tagBytes: number;
+  readonly encryptedKey: string;
+  readonly plaintext: Buffer;
+}
+
+/**
+ * Opens a compact JWE with node:crypto alone: the epk from the header,
+ * X25519 agreement, one Concat KDF round and AES-256-GCM. No validation
+ * beyond what decryption itself needs.
+ */
+export function referenceOpen(compact: string, recipient: KeyObject): ReferenceOpened {
+  const [header = '', encryptedKey = '', iv = '', ciphertext = '', tag = ''] = compact.split('.');
+  const headerJson = Buffer.from(header, 'base64url').toString('utf8');
+  const { epk } = JSON.parse(headerJson) as { epk: { x: string } };
+  const epkPublic = createPublicKey({
+    key: Buffer.concat([
+      Buffer.from('302a300506032b656e032100', 'hex'),
+      Buffer.from(epk.x, 'base64url'),
+    ]),
+    format: 'der',
+    type: 'spki',
+  });
+  const z = diffieHellman({ privateKey: recipient, publicKey: epkPublic });
+  const ivBytes = Buffer.from(iv, 'base64url');
+  const tagBytes = Buffer.from(tag, 'base64url');
+  const decipher = createDecipheriv('aes-256-gcm', referenceContentKey(z), ivBytes, {
+    authTagLength: 16,
+  });
+  decipher.setAAD(Buffer.from(header, 'ascii'));
+  decipher.setAuthTag(tagBytes);
+  const plaintext = Buffer.concat([
+    decipher.update(Buffer.from(ciphertext, 'base64url')),
+    decipher.final(),
+  ]);
+  return {
+    headerJson,
+    ivBytes: ivBytes.length,
+    tagBytes: tagBytes.length,
+    encryptedKey,
+    plaintext,
+  };
 }
 
 /** Index of each compact JWE segment. */
