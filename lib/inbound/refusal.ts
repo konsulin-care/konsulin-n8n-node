@@ -5,7 +5,7 @@
  * layers are captured (never rethrown from a catch block) and mapped onto
  * refusals by the decision record's status map.
  */
-import { ReplyHandleError } from '../envelope/errors';
+import { EnvelopeError, ReplyHandleError } from '../envelope/errors';
 import { KonsulinError } from '../errors';
 import { TokenError } from '../tokens/errors';
 import type { InboundReason } from './types';
@@ -74,6 +74,22 @@ export function ticketRefusal(error: unknown): InboundRefusal {
   if (!(error instanceof TokenError)) return UNEXPECTED();
   const reason = error.code.replace(/^token\./, 'ticket.') as InboundReason;
   return new InboundRefusal(error.retryable ? 503 : 401, reason);
+}
+
+/** Envelope codes that are our own configuration or programming errors. */
+const ENVELOPE_INTERNAL: ReadonlySet<string> = new Set(['envelope.max_age', 'envelope.seal_input']);
+
+/**
+ * The refusal for a failed bound envelope: 413 for oversized data, 409
+ * for a wrapper sealed before the replay store started, 500 for our own
+ * configuration error, 400 for every other JWE or wrapper failure.
+ */
+export function envelopeRefusal(error: unknown): InboundRefusal {
+  if (!(error instanceof EnvelopeError)) return UNEXPECTED();
+  if (error.code === 'envelope.data_size') return new InboundRefusal(413, error.code);
+  if (error.code === 'envelope.pre_restart') return new InboundRefusal(409, error.code);
+  if (ENVELOPE_INTERNAL.has(error.code)) return new InboundRefusal(500, error.code);
+  return new InboundRefusal(400, error.code);
 }
 
 /**

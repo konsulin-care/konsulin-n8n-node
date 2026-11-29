@@ -17,7 +17,14 @@ import { decodeData } from './data-format';
 import { parseInvocationBody } from './invocation-body';
 import type { InvocationBody } from './invocation-body';
 import { acceptance } from './outcome';
-import { capture, captureAsync, refuse, replyRefusal, ticketRefusal } from './refusal';
+import {
+  capture,
+  captureAsync,
+  envelopeRefusal,
+  refuse,
+  replyRefusal,
+  ticketRefusal,
+} from './refusal';
 import type { Captured } from './refusal';
 import type { InboundDeps, InboundOutcome, InvocationMeta } from './types';
 
@@ -152,15 +159,19 @@ function commit(verified: VerifiedInvocation, prepared: Prepared): InboundOutcom
   const nowMs = deps.now();
   if (body === undefined) refuse(400, 'body.shape');
   const ticket = checkTicket(prepared.ticket);
-  const opened = openBound({
-    compact: body.envelope,
-    privateKey: deps.encPrivateKey,
-    expect: { from: claims.sub, to: settings.partyId, service },
-    maxAgeSeconds: settings.maxAgeSeconds,
-    now: Math.floor(nowMs / 1000),
-    storeCreatedAt: Math.floor(deps.replay.createdAt / 1000),
-  });
-  const data = decodeData(opened.data);
+  const opened = capture(() =>
+    openBound({
+      compact: body.envelope,
+      privateKey: deps.encPrivateKey,
+      expect: { from: claims.sub, to: settings.partyId, service },
+      maxAgeSeconds: settings.maxAgeSeconds,
+      now: Math.floor(nowMs / 1000),
+      storeCreatedAt: Math.floor(deps.replay.createdAt / 1000),
+    }),
+  );
+  if (!opened.ok) throw envelopeRefusal(opened.error);
+  const { from, nonce } = opened.value;
+  const data = decodeData(opened.value.data, settings.dataFormat);
   const context = replyContext(body, ticket, verified, service);
   const reply = capture(() => sealReplyHandle(context, deps.encPrivateKey, settings.partyId));
   if (!reply.ok) throw replyRefusal(reply.error);
@@ -169,7 +180,7 @@ function commit(verified: VerifiedInvocation, prepared: Prepared): InboundOutcom
       webhookId: claims.webhookId,
       idUntil: webhookIdRetention(claims.exp, nowMs),
       nonce: {
-        key: nonceKey(opened.from, opened.nonce),
+        key: nonceKey(from, nonce),
         until: nonceRetention(settings.maxAgeSeconds, nowMs),
       },
     },
@@ -177,7 +188,10 @@ function commit(verified: VerifiedInvocation, prepared: Prepared): InboundOutcom
   );
   if (result.kind !== 'ok') refuse(503, 'replay.full');
   const meta = metaOf(claims, body.mode, service, verified.receivedAt, reply.value);
-  const emit = { json: { data: data.value, konsulin: meta } };
+  const emit =
+    'binary' in data
+      ? { json: { konsulin: meta }, binary: data.binary }
+      : { json: { data: data.value, konsulin: meta } };
   const immediate = body.mode === 'async' && settings.respond === 'immediately';
   return acceptance(
     immediate ? 'immediately' : 'deferred',
