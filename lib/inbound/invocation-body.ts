@@ -33,13 +33,17 @@ export interface AsyncBody {
 /** A parsed invocation body. */
 export type InvocationBody = SyncBody | AsyncBody;
 
-/** An async body: a string `envelope`, and `result_ticket` a string when present. */
+/**
+ * An async body: a string `envelope`, and `result_ticket` a string when
+ * present. An empty ticket counts as none: the SDK's `wire.DeliveryBody`
+ * marshals an absent ticket as `""` (no omitempty).
+ */
 function asyncBody(value: unknown): AsyncBody | undefined {
   if (!isJsonObject(value)) return undefined;
   const envelope = ownMember(value, 'envelope');
   const resultTicket = ownMember(value, 'result_ticket');
   if (typeof envelope !== 'string') return undefined;
-  if (resultTicket === undefined) return { mode: 'async', envelope };
+  if (resultTicket === undefined || resultTicket === '') return { mode: 'async', envelope };
   return typeof resultTicket === 'string' ? { mode: 'async', envelope, resultTicket } : undefined;
 }
 

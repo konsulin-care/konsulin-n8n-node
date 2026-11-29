@@ -66,7 +66,7 @@ async function run(
   trace.webhookId = claims.webhookId;
   checkWebhookIdHeader(request.headers, claims.webhookId);
   if (settings.kind === 'event') return refuse(500, 'internal.unexpected');
-  return handleInvocation({ body, claims, receivedAt: request.receivedAt, settings, deps });
+  return await handleInvocation({ body, claims, receivedAt: request.receivedAt, settings, deps });
 }
 
 /**

@@ -5,6 +5,7 @@
  * layers are captured (never rethrown from a catch block) and mapped onto
  * refusals by the decision record's status map.
  */
+import { ReplyHandleError } from '../envelope/errors';
 import { KonsulinError } from '../errors';
 import { TokenError } from '../tokens/errors';
 import type { InboundReason } from './types';
@@ -63,4 +64,27 @@ const UNEXPECTED = (): InboundRefusal => new InboundRefusal(500, 'internal.unexp
 export function tokenRefusal(error: unknown): InboundRefusal {
   if (!(error instanceof TokenError)) return UNEXPECTED();
   return new InboundRefusal(error.retryable ? 503 : 401, error.code);
+}
+
+/**
+ * The refusal for a failed result ticket: like a token, with the rule
+ * named `ticket.<rule>` (503 `ticket.keys_unavailable`, else 401).
+ */
+export function ticketRefusal(error: unknown): InboundRefusal {
+  if (!(error instanceof TokenError)) return UNEXPECTED();
+  const reason = error.code.replace(/^token\./, 'ticket.') as InboundReason;
+  return new InboundRefusal(error.retryable ? 503 : 401, reason);
+}
+
+/**
+ * The refusal for a reply handle that cannot be sealed. Its context is
+ * built from verified values, so `reply.context` means the handle would
+ * exceed its length limit (a very long verified ticket): 413. Anything
+ * else is unexpected (the key was checked up front).
+ */
+export function replyRefusal(error: unknown): InboundRefusal {
+  if (error instanceof ReplyHandleError && error.code === 'reply.context') {
+    return new InboundRefusal(413, 'reply.too_large');
+  }
+  return UNEXPECTED();
 }
