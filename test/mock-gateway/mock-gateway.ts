@@ -10,6 +10,8 @@ import type { HttpRequest, HttpResponse, Transport } from '../../lib/gateway/tra
 import { FaultQueue, faultResponse } from './faults';
 import type { Fault, RouteMatcher } from './faults';
 import { GatewayKeyRing } from './gateway-keys';
+import { startHttpsServer } from './https-server';
+import type { HttpsServerOptions, MockHttpsServer } from './https-server';
 import { bearerToken, errorResponse, jsonResponse, lowerCaseHeaders, parseJsonBody } from './http';
 import type { HandleOutcome, MockRequest, MockResponse } from './http';
 import { createMinters } from './minters';
@@ -156,6 +158,14 @@ export class MockGateway {
     }
     await this.#sleep(fault.delayMs);
     return this.#respond(request);
+  }
+
+  /**
+   * Serves this mock over HTTPS on an ephemeral port (same handler, request
+   * log and faults as the in-memory transport).
+   */
+  startHttpsServer(options: HttpsServerOptions): Promise<MockHttpsServer> {
+    return startHttpsServer((request) => this.handle(request), options);
   }
 
   #respond(request: MockRequest): HandleOutcome {

@@ -38,7 +38,8 @@ export interface HttpResponse {
  * status. Rejects with {@link TransportError} when no complete response
  * arrived: `transport.network` or `transport.timeout` (the request may have
  * reached the gateway) or `transport.too_large` (the body exceeded
- * `maxResponseBytes` and was not read).
+ * `maxResponseBytes` and was not read). A TLS pin or host name failure
+ * rejects with the GatewayError the pin check produced (terminal).
  */
 export interface Transport {
   request(request: HttpRequest): Promise<HttpResponse>;
@@ -74,9 +75,10 @@ function settle(transport: Transport, request: HttpRequest): Promise<Settled> {
  *
  * @returns the response, or `in_transit` for a network failure or timeout
  * @throws GatewayError `gateway.response_size` for a body over the limit
- *   (whether the transport refused it or returned it); `gateway.transport`
- *   for any other failure, which is terminal and whose original error is
- *   dropped (it could quote request headers)
+ *   (whether the transport refused it or returned it); a GatewayError the
+ *   transport raised itself (TLS pin or host name failure); otherwise
+ *   `gateway.transport`, which is terminal and drops the original error
+ *   (it could quote request headers)
  */
 export async function sendAttempt(
   transport: Transport,
@@ -90,6 +92,8 @@ export async function sendAttempt(
     return { kind: 'response', response: settled.response };
   }
   const { error } = settled;
+  // An adapter's own coded refusal (a TLS pin or host name failure) stays as it is.
+  if (error instanceof GatewayError) throw error;
   if (!(error instanceof TransportError)) throw new GatewayError('gateway.transport');
   if (!error.inTransit) throw new GatewayError('gateway.response_size');
   return { kind: 'in_transit', error };

@@ -43,19 +43,20 @@ export interface PeerCertificateLike {
   readonly raw: Buffer;
 }
 
-/** A per-request pin check. */
+/**
+ * A per-request pin check. Its members are plain functions (no `this`), so
+ * `checkServerIdentity` can be handed to an HTTPS agent as is.
+ */
 export interface PinCheck {
   /**
    * Node's `checkServerIdentity` hook: returns an Error to abort the
    * handshake (host name or pin mismatch), undefined to accept.
    */
-  checkServerIdentity(host: string, cert: PeerCertificateLike): Error | undefined;
+  readonly checkServerIdentity: (host: string, cert: PeerCertificateLike) => Error | undefined;
   /** True once a handshake matched and none failed. */
-  wasConfirmed(): boolean;
-  /**
-   * @throws GatewayError `gateway.pin_unconfirmed` unless confirmed
-   */
-  assertConfirmed(): void;
+  readonly wasConfirmed: () => boolean;
+  /** Throws GatewayError `gateway.pin_unconfirmed` unless confirmed. */
+  readonly assertConfirmed: () => void;
 }
 
 function pinOfKey(publicKey: KeyObject): string {

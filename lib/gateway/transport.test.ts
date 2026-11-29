@@ -78,6 +78,15 @@ describe('sendAttempt', () => {
     expect(error.code).toBe('gateway.response_size');
   });
 
+  it.each(['gateway.pin_mismatch', 'gateway.hostname', 'gateway.pin_unconfirmed'] as const)(
+    'passes a coded %s from the transport through as a terminal error',
+    async (code) => {
+      const failure = new GatewayError(code);
+      const error = await rejectionOf(sendAttempt(failingWith(failure), REQUEST), GatewayError);
+      expect(error).toBe(failure);
+    },
+  );
+
   it.each([
     ['a plain Error', new Error('Authorization: Bearer secret-token')],
     ['a string', 'boom'],
