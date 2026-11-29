@@ -1,8 +1,14 @@
 import { NodeConnectionTypes } from 'n8n-workflow';
-import type { INodeType, INodeTypeDescription } from 'n8n-workflow';
+import type {
+  INodeType,
+  INodeTypeDescription,
+  IWebhookFunctions,
+  IWebhookResponseData,
+} from 'n8n-workflow';
 
 import { konsulinGatewayApiTest } from '../shared/credential-test';
 import { triggerProperties } from './description';
+import { runTriggerWebhook } from './webhook';
 
 /** Webhook lifecycle hook for an endpoint that exists only inside n8n. */
 function nothingToRegister(): Promise<boolean> {
@@ -59,4 +65,9 @@ export class KonsulinTrigger implements INodeType {
       delete: nothingToRegister,
     },
   };
+
+  /** Handles one gateway request (see nodes/KonsulinTrigger/webhook.ts). */
+  async webhook(this: IWebhookFunctions): Promise<IWebhookResponseData> {
+    return await runTriggerWebhook(this);
+  }
 }
