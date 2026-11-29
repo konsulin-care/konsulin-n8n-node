@@ -4,17 +4,20 @@
  * header (alg, typ, kid) before any key is resolved, the signature before
  * any claim is trusted.
  */
+import { createHash } from 'node:crypto';
 import type { KeyObject } from 'node:crypto';
 
+import { encodeBase64Url } from '../encoding/base64';
+import { timingSafeEqualString } from '../encoding/compare';
 import { ownMember } from '../encoding/json';
 import { attempt } from '../errors';
 import { parseCompactJws } from '../jws/compact';
 import { verifyEd25519 } from '../jws/verify';
 import { readGatewayClaims } from './claims';
-import type { GatewayTokenClaims } from './claims';
+import type { GatewayTokenClaims, TypedClaims } from './claims';
 import { TokenError } from './errors';
-import { gatewayTokenKind } from './kinds';
-import type { GatewayTokenTyp } from './kinds';
+import { CLOCK_SKEW_SECONDS, GATEWAY_ISSUER, gatewayTokenKind } from './kinds';
+import type { GatewayTokenTyp, TokenKind } from './kinds';
 
 export type { GatewayTokenClaims } from './claims';
 
@@ -57,11 +60,51 @@ async function resolve(resolver: GatewayKeyResolver, kid: string): Promise<KeyRe
   }
 }
 
+/** True when `aud` holds exactly one entry and it equals a non-empty `self` (constant time). */
+function isOwnAudience(audiences: readonly string[], self: string): boolean {
+  const [audience] = audiences;
+  return (
+    self !== '' &&
+    audiences.length === 1 &&
+    audience !== undefined &&
+    timingSafeEqualString(audience, self)
+  );
+}
+
+/** True when `expected` is the base64url SHA-256 of the body (constant time). */
+function bodyMatches(expected: string, body: Uint8Array | undefined): boolean {
+  if (body === undefined) return false;
+  return timingSafeEqualString(
+    encodeBase64Url(createHash('sha256').update(body).digest()),
+    expected,
+  );
+}
+
+/** The value checks, in order, on claims that already have their strict types. */
+function checkClaimValues(
+  { iss, audiences, claims }: TypedClaims,
+  kind: TokenKind,
+  input: VerifyGatewayTokenInput,
+): void {
+  if (iss !== GATEWAY_ISSUER) throw new TokenError('token.iss');
+  if (!isOwnAudience(audiences, input.self)) throw new TokenError('token.aud');
+  // Positive comparisons, so that a NaN clock fails closed.
+  if (!(input.now <= claims.exp + CLOCK_SKEW_SECONDS)) throw new TokenError('token.expired');
+  if (!(claims.iat <= input.now + CLOCK_SKEW_SECONDS)) throw new TokenError('token.iat_future');
+  if (!kind.purposes.includes(claims.purpose)) throw new TokenError('token.purpose');
+  if (kind.subject !== undefined && claims.sub !== kind.subject) throw new TokenError('token.sub');
+  if (claims.bodySha256 !== undefined && !bodyMatches(claims.bodySha256, input.body)) {
+    throw new TokenError('token.body_hash');
+  }
+}
+
 /**
  * Verifies a gateway-signed token of the expected kind and returns its
  * claims, frozen. Checks, in order: compact form, `alg` exactly EdDSA,
  * exact `typ`, non-empty `kid`, key by kid through the resolver, Ed25519
- * signature, then the claims with strict types.
+ * signature, claim types, then `iss` = gateway, a single `aud` equal to
+ * `self`, `exp` + 60 s >= now, `iat` <= now + 60 s, the kind's purpose and
+ * fixed subject, and `body_sha256` over the exact body bytes.
  *
  * @throws TokenError with the code of the first failed check; only
  *   `token.keys_unavailable` is retryable
@@ -85,6 +128,7 @@ export async function verifyGatewayToken(
     throw new TokenError('token.signature');
   }
 
-  const { claims } = readGatewayClaims(jws.payload, kind);
-  return Object.freeze({ ...claims, aud: input.self });
+  const typed = readGatewayClaims(jws.payload, kind);
+  checkClaimValues(typed, kind, input);
+  return Object.freeze({ ...typed.claims, aud: input.self });
 }
