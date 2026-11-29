@@ -5,7 +5,8 @@
 # - pull_request only: fork code never gets write access or repository
 #   credentials, and no job references any.
 # - read-only token; checkout leaves no credentials in .git.
-# - every action pinned to a full commit SHA (Renovate keeps the comments).
+# - every action pinned to a full commit SHA (Renovate keeps the comments
+#   and, through the github-actions manager, mise-action's mise version).
 # - the mise tool cache stays off: every run downloads and verifies its tools,
 #   so no cache entry can carry tools from one run into another.
 name: PR Check
@@ -34,7 +35,6 @@ jobs:
       - name: Set up mise
         uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
         with:
-          # renovate: datasource=github-releases depName=jdx/mise
           version: 2026.11.14
           cache: false
       - name: Install locked devDependencies
@@ -71,7 +71,6 @@ jobs:
       - name: Set up mise
         uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
         with:
-          # renovate: datasource=github-releases depName=jdx/mise
           version: 2026.11.14
           cache: false
       - name: Install locked devDependencies
@@ -91,7 +90,6 @@ jobs:
       - name: Set up mise
         uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
         with:
-          # renovate: datasource=github-releases depName=jdx/mise
           version: 2026.11.14
           cache: false
       - name: Lint workflows

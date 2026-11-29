@@ -1,0 +1,49 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Every Renovate PR needs a maintainer review (see CONTRIBUTING.md); nothing automerges.",
+  "extends": ["config:recommended"],
+  "dependencyDashboard": {
+    "enabled": true
+  },
+  "semanticCommits": "enabled",
+  "rangeStrategy": "pin",
+  "minimumReleaseAge": "7 days",
+  "internalChecksFilter": "strict",
+  "automerge": false,
+  "mise": {
+    "enabled": true
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Workflow versions annotated with a `# renovate:` comment on the line above (the Node LTS leg); the github-actions manager already tracks mise-action's version input",
+      "managerFilePatterns": ["/^\\.github/workflows/[^/]+\\.ya?ml$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>[\\w-]+) depName=(?<depName>[\\w./-]+)\\n\\s*(?:- )?[\\w-]+: (?<currentValue>\\d[\\w.+-]*)"
+      ]
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "One chore(deps) group for every non-major update",
+      "matchUpdateTypes": ["minor", "patch", "digest", "pin", "pinDigest"],
+      "groupName": "non-major dependencies",
+      "commitMessagePrefix": "chore(deps):"
+    },
+    {
+      "description": "Pin GitHub Actions to full commit digests; the version stays in a comment",
+      "matchManagers": ["github-actions"],
+      "pinDigests": true
+    },
+    {
+      "description": "n8n-workflow stays a '*' peer: n8n provides it at runtime",
+      "matchDepTypes": ["peerDependencies"],
+      "enabled": false
+    },
+    {
+      "description": "engines.node is the supported-version floor, a policy decision; never pin or bump it",
+      "matchDepTypes": ["engines"],
+      "enabled": false
+    }
+  ]
+}
