@@ -19,6 +19,8 @@ const ALLOWED_DEV_DEPENDENCIES = [
   'typescript',
   'typescript-eslint',
   'vitest',
+  // YAML 1.2 parser for the workflow policy test (zero dependencies, own types).
+  'yaml',
 ];
 
 const EXACT_SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
