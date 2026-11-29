@@ -7,6 +7,8 @@
  */
 import { TransportError } from '../../lib/gateway/errors';
 import type { HttpRequest, HttpResponse, Transport } from '../../lib/gateway/transport';
+import { FaultQueue, faultResponse } from './faults';
+import type { Fault, RouteMatcher } from './faults';
 import { GatewayKeyRing } from './gateway-keys';
 import { bearerToken, errorResponse, jsonResponse, lowerCaseHeaders, parseJsonBody } from './http';
 import type { HandleOutcome, MockRequest, MockResponse } from './http';
@@ -26,6 +28,12 @@ export interface MockGatewayOptions {
   readonly nowMs?: () => number;
   /** The origin the in-memory transport answers for; default {@link MOCK_ORIGIN}. */
   readonly origin?: string;
+  /** Waits for `delayMs` faults; default a real timer. */
+  readonly sleep?: (ms: number) => Promise<void>;
+}
+
+function realSleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 const NO_STORE = { 'cache-control': 'no-store' };
@@ -53,12 +61,15 @@ export class MockGateway {
   readonly #parties = new PartyRegistry();
   readonly #results = new ResultEndpoint(this.keys);
   readonly #minters;
+  readonly #faults = new FaultQueue();
+  readonly #sleep: (ms: number) => Promise<void>;
   readonly #requests: MockRequest[] = [];
   readonly #authFailures: PartyAuthFailure[] = [];
 
   constructor(options: MockGatewayOptions = {}) {
     this.origin = options.origin ?? MOCK_ORIGIN;
     this.nowMs = options.nowMs ?? Date.now;
+    this.#sleep = options.sleep ?? realSleep;
     this.#minters = createMinters(this.keys, () => this.nowSeconds());
     this.transport = { request: (request) => this.#transportRequest(request) };
   }
@@ -113,10 +124,42 @@ export class MockGateway {
     return this.#minters.mintResultTicket(input);
   }
 
-  /** Logs and handles one request. */
-  handle(request: MockRequest): Promise<HandleOutcome> {
+  /** Queues faults for the next requests matching `matcher` (see {@link Fault}). */
+  inject(matcher: RouteMatcher, faults: readonly Fault[]): void {
+    this.#faults.inject(matcher, faults);
+  }
+
+  /** How many injected faults are still queued. */
+  pendingFaults(): number {
+    return this.#faults.pending();
+  }
+
+  /**
+   * Logs and handles one request, applying the next injected fault.
+   *
+   * @param timeoutMs - the client's timeout, which a long delay fault reaches
+   */
+  async handle(request: MockRequest, timeoutMs?: number): Promise<HandleOutcome> {
     this.#requests.push(request);
-    return Promise.resolve({ kind: 'response', response: this.#route(request) });
+    const fault = this.#faults.take(request);
+    if (fault === undefined) return this.#respond(request);
+    if ('status' in fault) return { kind: 'response', response: faultResponse(fault) };
+    if ('networkError' in fault) return { kind: 'network' };
+    if ('timeout' in fault) return { kind: 'timeout' };
+    if ('dropResponse' in fault) {
+      this.#route(request);
+      return { kind: 'network' };
+    }
+    if (timeoutMs !== undefined && fault.delayMs >= timeoutMs) {
+      await this.#sleep(timeoutMs);
+      return { kind: 'timeout' };
+    }
+    await this.#sleep(fault.delayMs);
+    return this.#respond(request);
+  }
+
+  #respond(request: MockRequest): HandleOutcome {
+    return { kind: 'response', response: this.#route(request) };
   }
 
   #route(request: MockRequest): MockResponse {
@@ -173,13 +216,16 @@ export class MockGateway {
   async #transportRequest(request: HttpRequest): Promise<HttpResponse> {
     const url = new URL(request.url);
     if (url.origin !== this.origin) throw new TransportError('transport.network');
-    const outcome = await this.handle({
-      method: request.method,
-      path: url.pathname,
-      search: url.search,
-      headers: lowerCaseHeaders(request.headers),
-      body: request.body ?? Buffer.alloc(0),
-    });
+    const outcome = await this.handle(
+      {
+        method: request.method,
+        path: url.pathname,
+        search: url.search,
+        headers: lowerCaseHeaders(request.headers),
+        body: request.body ?? Buffer.alloc(0),
+      },
+      request.timeoutMs,
+    );
     if (outcome.kind === 'network') throw new TransportError('transport.network');
     if (outcome.kind === 'timeout') throw new TransportError('transport.timeout');
     if (outcome.response.body.length > request.maxResponseBytes) {
