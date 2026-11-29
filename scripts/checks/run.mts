@@ -9,10 +9,12 @@ import { main as forbiddenContent } from './forbidden-content.mts';
 import { processIo } from './io.mts';
 import type { CheckMain } from './io.mts';
 import { main as lines } from './lines.mts';
+import { main as pack } from './pack.mts';
 
 const CHECKS: Readonly<Record<string, CheckMain>> = {
   'forbidden-content': forbiddenContent,
   lines,
+  pack,
 };
 
 const [name, ...args] = process.argv.slice(2);

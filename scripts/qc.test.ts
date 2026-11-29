@@ -20,7 +20,6 @@ const OPT_IN_FLAGS = ['--actions', '--e2e'];
 
 /** Flags that later tasks implement; until then they must fail, never pass silently. */
 const NOT_IMPLEMENTED: Record<string, string> = {
-  '--pack': 'T02',
   '--actions': 'T03',
   '--e2e': 'T12',
 };
@@ -35,6 +34,10 @@ describe('qc.sh command line', () => {
       expect(run.stdout).toMatch(new RegExp(`^\\s+${flag}\\s`, 'm'));
     }
     expect(run.stdout).toContain('QC_SCOPE=staged|all');
+    expect(run.stdout).toContain('QC_PUSH_RANGE=');
+    expect(run.stdout).toContain('QC_PUSH_STDIN=1');
+    expect(run.stdout).toContain('mise run qc -- [flags]');
+    expect(run.stdout).not.toContain('arrives in T02');
   });
 
   it('rejects an unknown flag with usage and exit code 2', () => {

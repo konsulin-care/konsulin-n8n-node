@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { LIFECYCLE_SCRIPTS } from '../../scripts/checks/pack.mts';
 import { readConfigLines, readRepoFile, readRepoJson, repoFileExists } from '../helpers/repo';
 
 const REPO_URL = 'https://github.com/konsulin-care/konsulin-n8n-node';
@@ -16,29 +17,6 @@ const ALLOWED_DEV_DEPENDENCIES = [
   'typescript',
   'typescript-eslint',
   'vitest',
-];
-
-/** npm lifecycle script names that run implicitly (install, pack, publish, version). */
-const LIFECYCLE_SCRIPTS = [
-  'preinstall',
-  'install',
-  'postinstall',
-  'prepublish',
-  'preprepare',
-  'prepare',
-  'postprepare',
-  'prepublishOnly',
-  'prepack',
-  'postpack',
-  'publish',
-  'postpublish',
-  'preuninstall',
-  'uninstall',
-  'postuninstall',
-  'preversion',
-  'version',
-  'postversion',
-  'dependencies',
 ];
 
 const EXACT_SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;

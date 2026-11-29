@@ -84,3 +84,17 @@ describe('qc.sh --secrets', () => {
     SLOW,
   );
 });
+
+describe('qc.sh --pack', () => {
+  it(
+    'packs the freshly built tree within the allowlist',
+    () => {
+      const run = qc(['--build', '--pack'], { QC_SCOPE: 'all' });
+      expect(run.status, run.stdout + run.stderr).toBe(0);
+      expect(run.stdout).toMatch(/==> pack\npack: \d+ file\(s\) in n8n-nodes-konsulin-[\d.]+\.tgz/);
+      expect(run.stdout).toMatch(/^ {2}package\.json$/m);
+      expect(run.stdout).toMatch(/^ {2}LICENSE$/m);
+    },
+    SLOW,
+  );
+});

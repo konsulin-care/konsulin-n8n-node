@@ -19,6 +19,7 @@ DEFAULT_CHECKS="format lint typecheck lines secrets audit test build pack"
 usage() {
   cat <<'EOF'
 Usage: mise run qc [flags]
+       mise run qc -- [flags]       (what hooks and CI use: mise never reads them)
        mise run qc -- --help        (bash scripts/qc.sh [flags] works too)
 
 Runs the selected checks in a fixed order and stops at the first failure.
@@ -35,7 +36,9 @@ Default checks:
   --audit      npm audit --audit-level=high over the full dependency tree
   --test       vitest run with coverage thresholds
   --build      clean dist/, compile tsconfig.build.json, copy icons
-  --pack       npm pack allowlist check (arrives in T02)
+  --pack       npm pack into a temp dir: only dist/ (.js, .svg), package.json,
+               README.md, LICENSE; no dependencies or lifecycle scripts.
+               Needs a built dist/ (run --build first; it never builds)
 
 Opt-in checks (never part of the default set):
   --actions    actionlint over the GitHub workflows (arrives in T03)
@@ -217,6 +220,10 @@ check_lines() {
   run_check lines --scope "$QC_SCOPE"
 }
 
+check_pack() {
+  run_check pack
+}
+
 # gitleaks over the pushed commits (QC_PUSH_RANGE, or derived from the
 # pre-push stdin), the staged changes, or full history plus work tree; then
 # the forbidden-content check over the staged blobs or every tracked file.
@@ -237,7 +244,6 @@ check_secrets() {
   fi
 }
 
-check_pack() { not_implemented pack T02; }
 check_actions() { not_implemented actions T03; }
 check_e2e() { not_implemented e2e T12; }
 
