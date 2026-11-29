@@ -57,6 +57,20 @@ export type AcceptResult =
   | { readonly kind: 'duplicate'; readonly of: 'webhook-id' | 'nonce' }
   | { readonly kind: 'full' };
 
+/** How a delivery ended: the response status sent, or `aborted` when none was. */
+export type SettleOutcome = number | 'aborted';
+
+/**
+ * True for a status that is a final answer the gateway will not retry:
+ * any 2xx, or any 4xx except 429.
+ */
+function isFinalStatus(outcome: SettleOutcome): outcome is number {
+  if (outcome === 'aborted' || !Number.isInteger(outcome)) return false;
+  return (
+    (outcome >= 200 && outcome <= 299) || (outcome >= 400 && outcome <= 499 && outcome !== 429)
+  );
+}
+
 interface IdEntry {
   readonly reservation: Reservation;
   /** The final status once done; undefined while in flight. */
@@ -122,7 +136,8 @@ export class ReplayState {
    */
   lookup(webhookId: string, now: number): WebhookIdState {
     const entry = this.#ids.get(webhookId, now);
-    return entry === undefined ? FRESH : IN_FLIGHT;
+    if (entry === undefined) return FRESH;
+    return entry.status === undefined ? IN_FLIGHT : { state: 'done', status: entry.status };
   }
 
   /**
@@ -159,5 +174,32 @@ export class ReplayState {
     this.#ids.set(webhookId, { reservation, status: undefined }, input.idUntil);
     if (nonce !== undefined) this.#nonces.set(nonce.key, reservation, nonce.until);
     return { kind: 'ok', reservation };
+  }
+
+  /**
+   * Records how an accepted delivery ended. A final answer (2xx, or 4xx
+   * other than 429) marks the id `done(status)`, keeping its expiry and
+   * its nonce reservation. Anything else (429, 5xx, `aborted`, or a status
+   * that proves no final answer) releases the id and its nonce, so the
+   * gateway's retry is processed. Only the first settle of a reservation
+   * counts; a stale, copied or expired reservation is a no-op. Never
+   * throws, so it is safe in a response `finish`/`close` listener.
+   *
+   * @param reservation - the object `accept` returned
+   * @param outcome - the response status sent, or `aborted` if none was
+   * @param now - the current time, in Unix milliseconds
+   */
+  settle(reservation: Reservation, outcome: SettleOutcome, now: number): void {
+    const entry = this.#ids.get(reservation.webhookId, now);
+    if (entry?.reservation !== reservation || entry.status !== undefined) return;
+    if (isFinalStatus(outcome)) {
+      entry.status = outcome;
+      return;
+    }
+    this.#ids.delete(reservation.webhookId);
+    const { nonceKey } = reservation;
+    if (nonceKey !== undefined && this.#nonces.get(nonceKey, now) === reservation) {
+      this.#nonces.delete(nonceKey);
+    }
   }
 }
