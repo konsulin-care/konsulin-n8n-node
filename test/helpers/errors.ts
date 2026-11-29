@@ -27,9 +27,10 @@ export function errorCode(
 
 /**
  * Awaits `promise`, requires it to reject with an instance of `type` (a
- * KonsulinError subclass) and returns that error.
+ * KonsulinError subclass, or any Error class such as n8n's node errors)
+ * and returns that error.
  */
-export async function rejectionOf<E extends KonsulinError>(
+export async function rejectionOf<E extends Error>(
   promise: Promise<unknown>,
   type: abstract new (...args: never[]) => E,
 ): Promise<E> {
