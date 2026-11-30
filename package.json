@@ -39,11 +39,11 @@
     "n8n-workflow": "*"
   },
   "devDependencies": {
-    "@eslint/js": "9.29.0",
+    "@eslint/js": "10.0.1",
     "@n8n/eslint-plugin-community-nodes": "0.42.0",
     "@types/node": "24.19.4",
     "@vitest/coverage-v8": "5.1.2",
-    "eslint": "9.29.0",
+    "eslint": "10.15.0",
     "n8n-workflow": "2.49.6",
     "prettier": "3.10.1",
     "typescript": "6.0.3",
