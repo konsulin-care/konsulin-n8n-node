@@ -53,7 +53,7 @@ Settings, Actions, General:
   read-only `GITHUB_TOKEN` by default).
 - Leave "Allow GitHub Actions to create and approve pull requests" off.
 
-The workflows run on `pull_request` only, declare `contents: read` and use no
+The workflows run on `pull_request` into `master` only, declare `contents: read` and use no
 repository secrets, so a fork pull request never gets write access or
 credentials.
 

@@ -2,7 +2,7 @@
 # lefthook run locally; `run:` steps only call `mise run ...`.
 #
 # Hardening (asserted by test/policy/workflows.test.ts):
-# - pull_request only: fork code never gets write access or repository
+# - pull_request into master only: fork code never gets write access or repository
 #   credentials, and no job references any.
 # - read-only token; checkout leaves no credentials in .git.
 # - every action pinned to a full commit SHA (Renovate keeps the comments
@@ -13,6 +13,7 @@ name: PR Check
 
 on:
   pull_request:
+    branches: [master]
 
 permissions:
   contents: read

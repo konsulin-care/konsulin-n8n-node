@@ -92,6 +92,14 @@ describe('GitHub workflows (all files)', () => {
     }
   });
 
+  it('run only for pull requests that target master', () => {
+    for (const workflow of workflows()) {
+      const on = asRecord(workflow.data['on'], `${workflow.path} on`);
+      const pullRequest = asRecord(on['pull_request'], `${workflow.path} on.pull_request`);
+      expect(pullRequest, workflow.path).toEqual({ branches: ['master'] });
+    }
+  });
+
   it('grant only contents: read, and no job asks for more than read', () => {
     for (const workflow of workflows()) {
       expect(workflow.data['permissions'], workflow.path).toEqual({ contents: 'read' });
