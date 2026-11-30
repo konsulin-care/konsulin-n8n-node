@@ -7,7 +7,9 @@
 import type { ReplyContext } from '../../../lib/envelope/reply-context';
 import { openReplyHandle } from '../../../lib/envelope/reply-handle';
 import { sealBound } from '../../../lib/envelope/seal-bound';
+import { attempt } from '../../../lib/errors';
 import { partyKeyResolver } from '../../shared/gateway-clients';
+import { ActionError } from '../errors';
 import type { OperationInput } from '../execute';
 
 /** The Content-Type of a sealed result (decision C10). */
@@ -25,20 +27,53 @@ export function openReply(input: OperationInput): ReplyContext {
   return openReplyHandle(handle, credential.encryptionKey, credential.partyId);
 }
 
-/** The value at a dotted path of the item JSON. */
-function fieldValue(json: unknown, path: string): unknown {
+/**
+ * The value at a dotted path of the item JSON (own members only).
+ *
+ * @throws ActionError `result.field` for an empty path or no value there
+ */
+function fieldValue(json: unknown, path: unknown): unknown {
+  if (typeof path !== 'string' || path.trim() === '') throw new ActionError('result.field');
   let value = json;
-  for (const key of path.split('.')) {
+  for (const key of path.trim().split('.')) {
+    if (typeof value !== 'object' || value === null || !Object.hasOwn(value, key)) {
+      throw new ActionError('result.field');
+    }
     value = (value as Record<string, unknown>)[key];
   }
+  if (value === undefined) throw new ActionError('result.field');
   return value;
 }
 
-/** The result bytes from the chosen source. */
-export function resultPayload(input: OperationInput): Promise<Buffer> {
+/** The JSON bytes of a value. */
+function jsonBytes(value: unknown): Buffer {
+  const text = attempt(() => JSON.stringify(value));
+  if (text === undefined) throw new ActionError('result.json');
+  return Buffer.from(text, 'utf8');
+}
+
+/**
+ * The result bytes from the chosen source: the JSON of an item field,
+ * text as UTF-8, or the bytes of a binary property.
+ *
+ * @throws ActionError for a missing or unusable value; n8n's own error
+ *   for a missing binary property
+ */
+export async function resultPayload(input: OperationInput): Promise<Buffer> {
   const { context, itemIndex, item } = input;
-  const field = context.getNodeParameter('jsonField', itemIndex, '') as string;
-  return Promise.resolve(Buffer.from(JSON.stringify(fieldValue(item.json, field)), 'utf8'));
+  const source = context.getNodeParameter('dataSource', itemIndex, 'jsonField');
+  if (source === 'jsonField') {
+    return jsonBytes(fieldValue(item.json, context.getNodeParameter('jsonField', itemIndex, '')));
+  }
+  if (source === 'text') {
+    const text = context.getNodeParameter('text', itemIndex, '');
+    if (typeof text !== 'string') throw new ActionError('result.text');
+    return Buffer.from(text, 'utf8');
+  }
+  if (source !== 'binary') throw new ActionError('result.source');
+  const name = context.getNodeParameter('binaryProperty', itemIndex, 'data');
+  context.helpers.assertBinaryData(itemIndex, name);
+  return await context.helpers.getBinaryDataBuffer(itemIndex, name);
 }
 
 /**
