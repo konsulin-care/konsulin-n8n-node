@@ -15,6 +15,7 @@ import { CREDENTIAL_NAME, parseGatewayCredential } from '../shared/credential-co
 import type { GatewayCredential } from '../shared/credential-config';
 import { httpRequestTransport } from '../shared/transport';
 import { ActionError, errorItemJson, toNodeError } from './errors';
+import { respond } from './operations/respond';
 import { sealResult } from './operations/seal-result';
 import { sendResult } from './operations/send-result';
 
@@ -61,6 +62,7 @@ export interface OperationInput extends Setup {
 export type Operation = (input: OperationInput) => Promise<IDataObject>;
 
 const OPERATIONS: Readonly<Record<string, Operation>> = {
+  respond,
   sealResult,
   sendResult,
 };
