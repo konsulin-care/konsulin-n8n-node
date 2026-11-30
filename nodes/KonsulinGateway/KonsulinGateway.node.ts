@@ -1,8 +1,14 @@
 import { NodeConnectionTypes } from 'n8n-workflow';
-import type { INodeType, INodeTypeDescription } from 'n8n-workflow';
+import type {
+  IExecuteFunctions,
+  INodeExecutionData,
+  INodeType,
+  INodeTypeDescription,
+} from 'n8n-workflow';
 
 import { konsulinGatewayApiTest } from '../shared/credential-test';
 import { gatewayProperties } from './description';
+import { runGatewayNode } from './execute';
 
 /**
  * Konsulin Gateway: the provider's outbound side. It answers invocations
@@ -35,4 +41,9 @@ export class KonsulinGateway implements INodeType {
   methods = {
     credentialTest: { konsulinGatewayApiTest },
   };
+
+  /** Runs the chosen operation on every input item (see nodes/KonsulinGateway/execute.ts). */
+  async execute(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {
+    return await runGatewayNode(this);
+  }
 }
