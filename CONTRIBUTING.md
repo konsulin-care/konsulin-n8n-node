@@ -85,7 +85,8 @@ Tests sit next to their source as `*.test.ts`.
   Review each one like any other change (changelog, lockfile diff, new
   transitive packages); branch protection enforces that review.
 - npm audit exceptions live in `audit-allowlist.json`: dev-only, justified and
-  expiring within 90 days of their review.
+  expiring within 90 days of their review. The `dependency-review` job's
+  `allow-ghsas` mirrors its live entries exactly (a policy test enforces it).
 
 ## Test vectors
 

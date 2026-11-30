@@ -234,4 +234,21 @@ describe('pr-check.yml jobs', () => {
     expect(scopes.sort()).toEqual(['development', 'runtime', 'unknown']);
     expect(inputs['comment-summary-in-pr']).toBe('never');
   });
+
+  it('dependency-review: allow-ghsas mirrors exactly the live dev entries of audit-allowlist.json', () => {
+    const review = stepsOf(jobOf(prCheck(), 'dependency-review')).find((step) =>
+      usesOf(step).startsWith('actions/dependency-review-action@'),
+    );
+    const raw = withOf(review ?? {})['allow-ghsas'];
+    const allowed = typeof raw === 'string' ? raw.split(',').map((id) => id.trim()) : [];
+    const today = new Date().toISOString().slice(0, 10);
+    const entries = JSON.parse(readRepoFile('audit-allowlist.json')) as Record<string, unknown>[];
+    const live = entries
+      .filter((entry) => entry['scope'] === 'dev' && String(entry['expires']) >= today)
+      .map((entry) => String(entry['id']));
+    // One source of truth: an entry removed from or expired in the allowlist
+    // must leave CI too, and nothing else may be allow-listed there.
+    expect(allowed.filter((id) => id !== '').sort()).toEqual([...new Set(live)].sort());
+    expect(new Set(allowed).size).toBe(allowed.length);
+  });
 });

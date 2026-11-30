@@ -132,4 +132,7 @@ jobs:
           # Every package here is a devDependency: the default (runtime only)
           # would check nothing.
           fail-on-scopes: runtime, development, unknown
+          # Mirrors the live dev-only entries of audit-allowlist.json exactly
+          # (enforced by test/policy/workflows.test.ts); change both together.
+          allow-ghsas: GHSA-mrhx-c7xc-m3w5
           comment-summary-in-pr: never
