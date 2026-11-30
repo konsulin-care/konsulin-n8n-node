@@ -62,12 +62,13 @@ export interface OperationInput extends Setup {
 /** One operation: the output JSON for one item. */
 export type Operation = (input: OperationInput) => Promise<IDataObject>;
 
-const OPERATIONS: Readonly<Record<string, Operation>> = {
-  respond,
-  sealResult,
-  sendResult,
-  signedRequest: signedRequestOperation,
-};
+/** The operations by parameter value (a Map: inherited names such as `constructor` are none). */
+const OPERATIONS: ReadonlyMap<unknown, Operation> = new Map([
+  ['respond', respond],
+  ['sealResult', sealResult],
+  ['sendResult', sendResult],
+  ['signedRequest', signedRequestOperation],
+]);
 
 const DEFAULT_DEPS: GatewayNodeDeps = { now: () => Date.now(), sleep };
 
@@ -93,7 +94,7 @@ async function runItem(
 ): Promise<IDataObject> {
   const { context, deps, answered } = run;
   const shared = await run.setup;
-  const operation = OPERATIONS[context.getNodeParameter('operation', itemIndex, '')];
+  const operation = OPERATIONS.get(context.getNodeParameter('operation', itemIndex, ''));
   if (operation === undefined) throw new ActionError('action.operation');
   return await operation({ ...shared, context, deps, itemIndex, item, answered });
 }

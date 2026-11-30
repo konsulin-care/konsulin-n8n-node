@@ -145,6 +145,19 @@ describe('continueOnFail', () => {
     expect((await refusal()).message).toMatch(/^Gateway URL must be an https origin/);
   });
 
+  it.each(['constructor', 'toString', 'hasOwnProperty', '__proto__'])(
+    'refuses the inherited name %j as an operation',
+    async (name) => {
+      harness.parameters = { operation: name };
+      harness.continueOnFail = true;
+      harness.items = itemsWith(harness.handle());
+      expect((await harness.run())[0]?.json).toEqual({
+        error: 'The operation is not supported',
+        reason: 'action.operation',
+      });
+    },
+  );
+
   it('refuses an operation the node does not offer', async () => {
     harness.parameters = { operation: 'bogus' };
     harness.continueOnFail = true;

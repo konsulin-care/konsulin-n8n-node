@@ -67,15 +67,17 @@ export class ActionError extends KonsulinError {
 }
 
 /** Sentences for lib reason codes that workflow builders meet most. */
-const PHRASES: Readonly<Record<string, string>> = {
-  'reply.invalid': 'The reply handle is not valid for this credential',
-  'gateway.party_unknown': 'The gateway does not know the caller party',
-  'gateway.enc_key': 'The caller does not publish exactly one X25519 encryption key',
-  'gateway.party_keys_unavailable':
+const PHRASES: ReadonlyMap<string, string> = new Map([
+  ['reply.invalid', 'The reply handle is not valid for this credential'],
+  ['gateway.party_unknown', 'The gateway does not know the caller party'],
+  ['gateway.enc_key', 'The caller does not publish exactly one X25519 encryption key'],
+  [
+    'gateway.party_keys_unavailable',
     "The caller's encryption key could not be fetched from the gateway",
-  'envelope.data_size': 'The result exceeds the size limit of 393 216 bytes',
-  'jwe.kid': "The caller's encryption key has no key ID",
-};
+  ],
+  ['envelope.data_size', 'The result exceeds the size limit of 393 216 bytes'],
+  ['jwe.kid', "The caller's encryption key has no key ID"],
+]);
 
 /** The status facts an error item carries. */
 interface Facts {
@@ -156,7 +158,7 @@ export function toNodeError(node: INode, error: unknown, itemIndex: number): Nod
     return apiError(node, message, facts, itemIndex);
   }
   if (error instanceof KonsulinError) {
-    const message = PHRASES[error.code] ?? sentence(error.message);
+    const message = PHRASES.get(error.code) ?? sentence(error.message);
     return operationError(node, message, { reason: error.code }, itemIndex);
   }
   const unexpected = { reason: 'internal.unexpected' };
