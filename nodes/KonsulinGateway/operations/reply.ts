@@ -4,6 +4,8 @@
  * sealing them in a bound envelope from us to the caller, encrypted to
  * the caller's single X25519 key from the gateway.
  */
+import type { IN8nHttpFullResponse } from 'n8n-workflow';
+
 import type { ReplyContext } from '../../../lib/envelope/reply-context';
 import { openReplyHandle } from '../../../lib/envelope/reply-handle';
 import { sealBound } from '../../../lib/envelope/seal-bound';
@@ -74,6 +76,28 @@ export async function resultPayload(input: OperationInput): Promise<Buffer> {
   const name = context.getNodeParameter('binaryProperty', itemIndex, 'data');
   context.helpers.assertBinaryData(itemIndex, name);
   return await context.helpers.getBinaryDataBuffer(itemIndex, name);
+}
+
+/**
+ * Refuses an invocation this run already answered over HTTP: n8n keeps
+ * only the first answer, so a second one would be reported as sent while
+ * it never was.
+ *
+ * @throws ActionError `reply.answered`
+ */
+export function assertUnanswered(input: OperationInput, webhookId: string): void {
+  if (input.answered.has(webhookId)) throw new ActionError('reply.answered');
+}
+
+/** Answers the invocation over HTTP, once per run (see {@link assertUnanswered}). */
+export async function answerOnce(
+  input: OperationInput,
+  webhookId: string,
+  response: IN8nHttpFullResponse,
+): Promise<void> {
+  assertUnanswered(input, webhookId);
+  input.answered.add(webhookId);
+  await input.context.sendResponse(response);
 }
 
 /**

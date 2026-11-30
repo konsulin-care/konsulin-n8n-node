@@ -16,6 +16,7 @@ import type { GatewayCredential } from '../shared/credential-config';
 import { httpRequestTransport } from '../shared/transport';
 import { ActionError, errorItemJson, toNodeError } from './errors';
 import { sealResult } from './operations/seal-result';
+import { sendResult } from './operations/send-result';
 
 /** The parts of the n8n execute context the node uses. */
 export type GatewayContext = Pick<
@@ -52,6 +53,8 @@ export interface OperationInput extends Setup {
   readonly deps: GatewayNodeDeps;
   readonly itemIndex: number;
   readonly item: INodeExecutionData;
+  /** Webhook ids this run already answered over HTTP. */
+  readonly answered: Set<string>;
 }
 
 /** One operation: the output JSON for one item. */
@@ -59,6 +62,7 @@ export type Operation = (input: OperationInput) => Promise<IDataObject>;
 
 const OPERATIONS: Readonly<Record<string, Operation>> = {
   sealResult,
+  sendResult,
 };
 
 const DEFAULT_DEPS: GatewayNodeDeps = { now: () => Date.now(), sleep };
@@ -69,18 +73,25 @@ async function setUp(context: GatewayContext): Promise<Setup> {
   return { credential, transport: httpRequestTransport(context.helpers, credential.pins) };
 }
 
+/** What every item of one run shares. */
+interface RunState {
+  readonly context: GatewayContext;
+  readonly deps: GatewayNodeDeps;
+  readonly setup: Promise<Setup>;
+  readonly answered: Set<string>;
+}
+
 /** Runs the item's operation. */
 async function runItem(
-  context: GatewayContext,
-  deps: GatewayNodeDeps,
-  setup: Promise<Setup>,
+  run: RunState,
   itemIndex: number,
   item: INodeExecutionData,
 ): Promise<IDataObject> {
-  const shared = await setup;
+  const { context, deps, answered } = run;
+  const shared = await run.setup;
   const operation = OPERATIONS[context.getNodeParameter('operation', itemIndex, '')];
   if (operation === undefined) throw new ActionError('action.operation');
-  return await operation({ ...shared, context, deps, itemIndex, item });
+  return await operation({ ...shared, context, deps, itemIndex, item, answered });
 }
 
 /**
@@ -94,13 +105,13 @@ export async function runGatewayNode(
   context: GatewayContext,
   deps: GatewayNodeDeps = DEFAULT_DEPS,
 ): Promise<INodeExecutionData[][]> {
-  const items = context.getInputData();
   const setup = setUp(context);
   // Settled per item below; this keeps an early rejection from going unhandled.
   setup.catch(() => undefined);
+  const run: RunState = { context, deps, setup, answered: new Set() };
   const output: INodeExecutionData[] = [];
-  for (const [itemIndex, item] of items.entries()) {
-    const outcome = await runItem(context, deps, setup, itemIndex, item).then(
+  for (const [itemIndex, item] of context.getInputData().entries()) {
+    const outcome = await runItem(run, itemIndex, item).then(
       (json) => ({ ok: true as const, json }),
       (error: unknown) => ({ ok: false as const, error }),
     );

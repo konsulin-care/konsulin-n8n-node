@@ -84,7 +84,12 @@ export class ActionHarness {
   constructor(shared?: SharedGateway) {
     if (shared === undefined) {
       const origin = uniqueOrigin();
-      this.mock = createMockGateway({ origin, nowMs: () => this.nowMs() });
+      // An injected delay fault passes on the test clock, not in real time.
+      const sleep = (ms: number): Promise<void> => {
+        this.clock.now += ms;
+        return Promise.resolve();
+      };
+      this.mock = createMockGateway({ origin, nowMs: () => this.nowMs(), sleep });
       this.party = createTestParty(SELF);
       this.credential = credentialDataOf(this.party, {}, origin);
     } else {
