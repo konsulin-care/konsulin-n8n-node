@@ -100,6 +100,11 @@ export class ActionHarness {
     this.gatewayCalls = mockHttpRequestHelpers(this.mock);
   }
 
+  /** The caller's X25519 public key, as its party JWKS publishes it. */
+  get callerEncPublicKey(): KeyObject {
+    return keyOf(this.caller.encPublicKey);
+  }
+
   /** Our X25519 private key (seals and opens reply handles). */
   get encPrivateKey(): KeyObject {
     return keyOf(this.party.encPrivateKey);
@@ -166,13 +171,20 @@ export class ActionHarness {
     };
   }
 
-  /** Runs the node on the current items with the injected clock and sleep. */
-  async run(): Promise<INodeExecutionData[]> {
+  /**
+   * Runs the node on the current items with the injected clock and sleep.
+   *
+   * @param adjust - changes the context first (to hand the node values n8n would not)
+   */
+  async run(
+    adjust: (context: GatewayContext) => GatewayContext = (c) => c,
+  ): Promise<INodeExecutionData[]> {
     const sleep = (ms: number): Promise<void> => {
       this.sleeps.push(ms);
       return Promise.resolve();
     };
-    const [items] = await runGatewayNode(this.context(), { now: () => this.nowMs(), sleep });
+    const context = adjust(this.context());
+    const [items] = await runGatewayNode(context, { now: () => this.nowMs(), sleep });
     if (items === undefined) throw new Error('the node returned no output');
     return items;
   }

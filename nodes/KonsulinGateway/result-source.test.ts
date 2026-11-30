@@ -71,6 +71,11 @@ describe('result source refusals', () => {
     expect((await refusalOf()).description).toBe('Reason: result.field');
   });
 
+  it('refuses a field that holds undefined', async () => {
+    harness.items = [{ json: { result: undefined, konsulin: { reply } } }];
+    expect((await refusalOf()).description).toBe('Reason: result.field');
+  });
+
   it('refuses an empty field name', async () => {
     harness.parameters['jsonField'] = '';
     harness.items = [{ json: { result: 1, konsulin: { reply } } }];

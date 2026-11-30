@@ -57,7 +57,7 @@ describe('Seal Result', () => {
   it("names the caller's encryption key in the header and fetched it from the gateway", async () => {
     harness.items = [itemWith({ result: 1 })];
     const jwe = String(onlyJson(await harness.run())['jwe']);
-    const encJwk = exportPublicJwk(harness.caller.encPublicKey as never);
+    const encJwk = exportPublicJwk(harness.callerEncPublicKey);
     expect(ActionHarness.headerOf(jwe)).toMatchObject({
       alg: 'ECDH-ES',
       enc: 'A256GCM',

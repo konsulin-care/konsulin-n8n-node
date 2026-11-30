@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { sealReplyHandle } from '../../lib/envelope/reply-handle';
 import type { ReplyContext } from '../../lib/envelope/reply-context';
+import { exportPublicJwk } from '../../lib/keys/jwk';
 import { ActionHarness } from '../../test/helpers/action';
 import { rejectionOf } from '../../test/helpers/errors';
 import { CALLER, OTHER, SELF, SERVICE } from '../../test/helpers/gateway-tokens';
@@ -87,6 +88,16 @@ describe('caller encryption key refusals', () => {
     harness.mock.registerParty({ ...registrationOf(other), encPublicKey: keys });
     harness.items = itemsWith(harness.handle({ to: OTHER }));
     expect((await refusal()).description).toBe('Reason: gateway.enc_key');
+  });
+
+  it('refuses a caller key without a key ID', async () => {
+    const x = exportPublicJwk(harness.callerEncPublicKey).x;
+    const keys = [{ kty: 'OKP', crv: 'X25519', x, use: 'enc' }];
+    harness.mock.inject({ path: `/v1/parties/${CALLER}/jwks` }, [{ status: 200, body: { keys } }]);
+    harness.items = itemsWith(harness.handle());
+    const error = await refusal();
+    expect(error.message).toBe("The caller's encryption key has no key ID");
+    expect(error.description).toBe('Reason: jwe.kid');
   });
 
   it('refuses a caller the gateway does not know', async () => {
