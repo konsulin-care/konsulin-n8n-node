@@ -1,0 +1,50 @@
+{
+  "name": "Konsulin: gateway events",
+  "nodes": [
+    {
+      "parameters": {
+        "accept": "event",
+        "eventPurposes": ["service-receipt", "service-result"]
+      },
+      "id": "00000000-0000-4000-8000-000000000031",
+      "name": "Konsulin Trigger",
+      "type": "n8n-nodes-konsulin.konsulinTrigger",
+      "typeVersion": 1,
+      "position": [0, 0],
+      "credentials": {
+        "konsulinGatewayApi": {
+          "id": "konsulinGatewayApiPlaceholder",
+          "name": "Konsulin Gateway API"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "00000000-0000-4000-8000-000000000032",
+      "name": "Handle Event",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [240, 0]
+    }
+  ],
+  "connections": {
+    "Konsulin Trigger": {
+      "main": [
+        [
+          {
+            "node": "Handle Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false
+  },
+  "active": false
+}

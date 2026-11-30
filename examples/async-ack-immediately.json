@@ -1,0 +1,99 @@
+{
+  "name": "Konsulin: async invocation, acknowledged immediately",
+  "nodes": [
+    {
+      "parameters": {
+        "accept": "async",
+        "service": "svc-test",
+        "senderPolicy": "allowlist",
+        "senders": "pty-test-caller",
+        "maxPerSenderPerMinute": 60,
+        "maxAgeSeconds": 300,
+        "dataFormat": "json",
+        "respond": "immediately"
+      },
+      "id": "00000000-0000-4000-8000-000000000001",
+      "name": "Konsulin Trigger",
+      "type": "n8n-nodes-konsulin.konsulinTrigger",
+      "typeVersion": 1,
+      "position": [0, 0],
+      "credentials": {
+        "konsulinGatewayApi": {
+          "id": "konsulinGatewayApiPlaceholder",
+          "name": "Konsulin Gateway API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "00000000-0000-4000-8000-000000000102",
+              "name": "result",
+              "value": "={{ { \"answer\": \"pong\", \"received\": $json.data } }}",
+              "type": "object"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "00000000-0000-4000-8000-000000000002",
+      "name": "Build Result",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [240, 0]
+    },
+    {
+      "parameters": {
+        "operation": "sendResult",
+        "dataSource": "jsonField",
+        "jsonField": "result"
+      },
+      "id": "00000000-0000-4000-8000-000000000003",
+      "name": "Send Result",
+      "type": "n8n-nodes-konsulin.konsulinGateway",
+      "typeVersion": 1,
+      "position": [480, 0],
+      "credentials": {
+        "konsulinGatewayApi": {
+          "id": "konsulinGatewayApiPlaceholder",
+          "name": "Konsulin Gateway API"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Konsulin Trigger": {
+      "main": [
+        [
+          {
+            "node": "Build Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Result": {
+      "main": [
+        [
+          {
+            "node": "Send Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false
+  },
+  "active": false
+}
