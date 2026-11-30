@@ -1,0 +1,9 @@
+# GitGuardian (ggshield and the GitHub App check) configuration, v2 format.
+# Mirrors .gitleaks.toml exactly: every detector applies everywhere except
+# test/vectors/, which holds published RFC 8037/7518/9449 and gateway SDK
+# example keys. They are vector-only, protect nothing, and their provenance
+# is recorded in test/vectors/MANIFEST.json and test/vectors/README.md.
+version: 2
+secret:
+  ignored_paths:
+    - 'test/vectors/**'

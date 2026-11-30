@@ -1,0 +1,6 @@
+dist/
+coverage/
+package-lock.json
+test/vectors/**
+# The binding decision record is kept byte-for-byte as approved.
+docs/decision-record.md

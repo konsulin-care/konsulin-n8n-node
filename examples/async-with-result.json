@@ -1,0 +1,128 @@
+{
+  "name": "Konsulin: async invocation, acknowledged by the workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "accept": "async",
+        "service": "svc-test",
+        "senderPolicy": "allowlist",
+        "senders": "pty-test-caller",
+        "maxPerSenderPerMinute": 60,
+        "maxAgeSeconds": 300,
+        "dataFormat": "json",
+        "respond": "node"
+      },
+      "id": "00000000-0000-4000-8000-000000000011",
+      "name": "Konsulin Trigger",
+      "type": "n8n-nodes-konsulin.konsulinTrigger",
+      "typeVersion": 1,
+      "position": [0, 0],
+      "credentials": {
+        "konsulinGatewayApi": {
+          "id": "konsulinGatewayApiPlaceholder",
+          "name": "Konsulin Gateway API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "respond",
+        "status": 200
+      },
+      "id": "00000000-0000-4000-8000-000000000012",
+      "name": "Acknowledge",
+      "type": "n8n-nodes-konsulin.konsulinGateway",
+      "typeVersion": 1,
+      "position": [240, 0],
+      "credentials": {
+        "konsulinGatewayApi": {
+          "id": "konsulinGatewayApiPlaceholder",
+          "name": "Konsulin Gateway API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "00000000-0000-4000-8000-000000000113",
+              "name": "result",
+              "value": "={{ { \"answer\": \"pong\", \"received\": $('Konsulin Trigger').item.json.data } }}",
+              "type": "object"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "00000000-0000-4000-8000-000000000013",
+      "name": "Build Result",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [480, 0]
+    },
+    {
+      "parameters": {
+        "operation": "sendResult",
+        "replyHandle": "={{ $('Konsulin Trigger').item.json.konsulin.reply }}",
+        "dataSource": "jsonField",
+        "jsonField": "result"
+      },
+      "id": "00000000-0000-4000-8000-000000000014",
+      "name": "Send Result",
+      "type": "n8n-nodes-konsulin.konsulinGateway",
+      "typeVersion": 1,
+      "position": [720, 0],
+      "credentials": {
+        "konsulinGatewayApi": {
+          "id": "konsulinGatewayApiPlaceholder",
+          "name": "Konsulin Gateway API"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Konsulin Trigger": {
+      "main": [
+        [
+          {
+            "node": "Acknowledge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Acknowledge": {
+      "main": [
+        [
+          {
+            "node": "Build Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Result": {
+      "main": [
+        [
+          {
+            "node": "Send Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false
+  },
+  "active": false
+}

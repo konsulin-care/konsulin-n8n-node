@@ -1,0 +1,16 @@
+[
+  {
+    "id": "GHSA-mrhx-c7xc-m3w5",
+    "package": "zod",
+    "paths": [
+      "@n8n/eslint-plugin-community-nodes>n8n-workflow>@n8n/expression-runtime>zod",
+      "@n8n/eslint-plugin-community-nodes>n8n-workflow>zod",
+      "n8n-workflow>@n8n/expression-runtime>zod",
+      "n8n-workflow>zod"
+    ],
+    "scope": "dev",
+    "reason": "zod 3.25.76 arrives only through n8n-workflow 2.49.6, a devDependency (types) and peer that n8n itself provides at runtime, and through the n8n lint plugin that peers on it. This package has no runtime dependencies and zod never ships in dist. Every published n8n-workflow line pins this zod, an override breaks n8n-workflow and n8n's lint forbids overrides. Re-check on each n8n-workflow update.",
+    "expires": "2027-01-31",
+    "reviewed": "2026-11-29"
+  }
+]

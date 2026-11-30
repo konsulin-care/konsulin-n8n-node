@@ -1,0 +1,54 @@
+{
+  "name": "n8n-nodes-konsulin",
+  "version": "0.1.0",
+  "description": "n8n community nodes for Konsulin federation providers: verified gateway deliveries, sealed results and signed gateway requests.",
+  "keywords": [
+    "n8n-community-node-package",
+    "n8n",
+    "konsulin",
+    "jose",
+    "webhook"
+  ],
+  "license": "MIT",
+  "homepage": "https://github.com/konsulin-care/konsulin-n8n-node#readme",
+  "bugs": {
+    "url": "https://github.com/konsulin-care/konsulin-n8n-node/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/konsulin-care/konsulin-n8n-node.git"
+  },
+  "engines": {
+    "node": ">=22.16"
+  },
+  "files": [
+    "dist"
+  ],
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "strict": true,
+    "credentials": [
+      "dist/credentials/KonsulinGatewayApi.credentials.js"
+    ],
+    "nodes": [
+      "dist/nodes/KonsulinGateway/KonsulinGateway.node.js",
+      "dist/nodes/KonsulinTrigger/KonsulinTrigger.node.js"
+    ]
+  },
+  "peerDependencies": {
+    "n8n-workflow": "*"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.29.0",
+    "@n8n/eslint-plugin-community-nodes": "0.42.0",
+    "@types/node": "24.19.4",
+    "@vitest/coverage-v8": "5.1.2",
+    "eslint": "9.29.0",
+    "n8n-workflow": "2.49.6",
+    "prettier": "3.10.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.70.0",
+    "vitest": "5.1.2",
+    "yaml": "2.9.1"
+  }
+}

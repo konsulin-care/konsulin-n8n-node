@@ -1,0 +1,138 @@
+# Pull-request checks. Every job runs the same mise tasks developers and
+# lefthook run locally; `run:` steps only call `mise run ...`.
+#
+# Hardening (asserted by test/policy/workflows.test.ts):
+# - pull_request into master only: fork code never gets write access or repository
+#   credentials, and no job references any.
+# - read-only token; checkout leaves no credentials in .git.
+# - every action pinned to a full commit SHA (Renovate keeps the comments
+#   and, through the github-actions manager, mise-action's mise version).
+# - the mise tool cache stays off: every run downloads and verifies its tools,
+#   so no cache entry can carry tools from one run into another.
+name: PR Check
+
+on:
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: quality
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out (full history for gitleaks)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Set up mise
+        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        with:
+          version: 2026.11.14
+          cache: false
+      - name: Install locked devDependencies
+        run: mise run deps
+      - name: Quality gate (all nine checks)
+        run: mise run qc
+        env:
+          QC_SCOPE: all
+
+  node-compat:
+    name: node-compat (${{ matrix.leg }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The engines floor (package.json engines.node); it moves only with
+          # the supported-version policy, never through Renovate.
+          - node: 22.16.0
+            leg: floor
+          # renovate: datasource=node-version depName=node
+          - node: 26.13.1
+            leg: lts
+    env:
+      # Overrides the node pin of .mise.toml for every mise call in this job.
+      MISE_NODE_VERSION: ${{ matrix.node }}
+    steps:
+      - name: Check out (full history for the qc tests)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Set up mise
+        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        with:
+          version: 2026.11.14
+          cache: false
+      - name: Install locked devDependencies
+        run: mise run deps
+      - name: Typecheck, test and build
+        run: mise run qc -- --typecheck --test --build
+
+  e2e-n8n:
+    name: e2e-n8n
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      # Docker and openssl come with the runner. The n8n image is pinned by
+      # digest in e2e/n8n-image.txt; every key is generated for the run.
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up mise
+        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        with:
+          version: 2026.11.14
+          cache: false
+      - name: Install locked devDependencies
+        run: mise run deps
+      - name: Real-n8n smoke test
+        run: mise run qc -- --e2e
+
+  actionlint:
+    name: actionlint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up mise
+        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        with:
+          version: 2026.11.14
+          cache: false
+      - name: Lint workflows
+        run: mise run qc -- --actions
+
+  dependency-review:
+    name: dependency-review
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      # Compares the dependency graph of base and head through the API: no
+      # checkout, and the summary stays in the job log (no PR comment, so no
+      # pull-requests: write).
+      - name: Review dependency changes
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+          # Every package here is a devDependency: the default (runtime only)
+          # would check nothing.
+          fail-on-scopes: runtime, development, unknown
+          # Mirrors the live dev-only entries of audit-allowlist.json exactly
+          # (enforced by test/policy/workflows.test.ts); change both together.
+          allow-ghsas: GHSA-mrhx-c7xc-m3w5
+          comment-summary-in-pr: never

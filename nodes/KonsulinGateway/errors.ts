@@ -1,0 +1,179 @@
+/**
+ * Errors of the Konsulin Gateway node. Every failure reaches n8n as a
+ * NodeApiError when the gateway answered (with its HTTP status and
+ * gateway error code), and as a NodeOperationError otherwise. Messages
+ * are constant sentences and the description names the reason code; the
+ * failing error is never attached, so nothing reaches the UI, the logs
+ * or an error item but status facts: never a token, key, reply handle,
+ * envelope or data.
+ */
+import { NodeApiError, NodeError, NodeOperationError } from 'n8n-workflow';
+import type { IDataObject, INode } from 'n8n-workflow';
+
+import { KonsulinError } from '../../lib/errors';
+import {
+  GatewayRequestError,
+  GatewayUnavailableError,
+  PaymentRequiredError,
+} from '../../lib/gateway/errors';
+
+/** Reason codes of {@link ActionError}. */
+export type ActionErrorCode =
+  | 'action.operation'
+  | 'reply.deadline'
+  | 'reply.respond_sync'
+  | 'reply.already_answered'
+  | 'reply.no_ticket'
+  | 'reply.ticket_expiring'
+  | 'reply.answered'
+  | 'reply.quota_async'
+  | 'result.source'
+  | 'result.field'
+  | 'result.json'
+  | 'result.text'
+  | 'result.quota'
+  | 'request.method'
+  | 'request.query'
+  | 'request.body'
+  | 'respond.status';
+
+const ACTION_MESSAGES: Readonly<Record<ActionErrorCode, string>> = {
+  'action.operation': 'The operation is not supported',
+  'reply.deadline':
+    'The sync reply deadline (13 seconds after arrival) has passed; nothing was sent',
+  'reply.respond_sync': 'Respond answers async invocations only; answer sync ones with Send Result',
+  'reply.already_answered':
+    'The Konsulin Trigger already answered this invocation (Respond: Immediately); nothing was sent',
+  'reply.no_ticket': 'This async invocation carries no result ticket, so no result can be sent',
+  'reply.ticket_expiring': 'The result ticket expires in less than 60 seconds; nothing was sent',
+  'reply.answered': 'This invocation was already answered in this run',
+  'reply.quota_async': 'Quota Remaining applies to sync results only',
+  'result.source': 'Result Source must be JSON Field, Text or Binary Property',
+  'result.field': 'The JSON field holds no value on this item',
+  'result.json': 'The JSON field value cannot be serialized as JSON',
+  'result.text': 'Text must be a string',
+  'result.quota': 'Quota Remaining must be 1 to 18 digits, or empty',
+  'request.method': 'Method must be GET, POST, PUT, PATCH or DELETE',
+  'request.query': 'Query parameters need a name and a text value',
+  'request.body': 'JSON Body must be valid JSON',
+  'respond.status': 'Status must be 200, 402, 429 or 503',
+};
+
+/** A refusal of the node itself, with a reason code and a constant message. */
+export class ActionError extends KonsulinError {
+  declare readonly code: ActionErrorCode;
+
+  /** @param code - which node rule failed */
+  constructor(code: ActionErrorCode) {
+    super(code, ACTION_MESSAGES[code]);
+  }
+}
+
+/** Sentences for lib reason codes that workflow builders meet most. */
+const PHRASES: ReadonlyMap<string, string> = new Map([
+  ['reply.invalid', 'The reply handle is not valid for this credential'],
+  ['gateway.party_unknown', 'The gateway does not know the caller party'],
+  ['gateway.enc_key', 'The caller does not publish exactly one X25519 encryption key'],
+  [
+    'gateway.party_keys_unavailable',
+    "The caller's encryption key could not be fetched from the gateway",
+  ],
+  ['envelope.data_size', 'The result exceeds the size limit of 393 216 bytes'],
+  ['jwe.kid', "The caller's encryption key has no key ID"],
+]);
+
+/** The status facts an error item carries. */
+interface Facts {
+  readonly reason: string;
+  readonly status?: number;
+  readonly gatewayCode?: string;
+}
+
+const FACTS = new WeakMap<NodeError, Facts>();
+
+function sentence(text: string): string {
+  return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+}
+
+/** The reason, plus the gateway code when there is one. */
+function describe(facts: Facts): string {
+  const code = facts.gatewayCode === undefined ? '' : `; gateway code ${facts.gatewayCode}`;
+  return `Reason: ${facts.reason}${code}`;
+}
+
+/** A NodeApiError for a gateway answer (no request data, only the facts). */
+function apiError(node: INode, message: string, facts: Facts, itemIndex: number): NodeApiError {
+  const error = new NodeApiError(
+    node,
+    { ...facts },
+    {
+      message,
+      description: describe(facts),
+      ...(facts.status === undefined ? {} : { httpCode: String(facts.status) }),
+      itemIndex,
+    },
+  );
+  FACTS.set(error, facts);
+  return error;
+}
+
+function operationError(
+  node: INode,
+  message: string,
+  facts: Facts,
+  itemIndex: number,
+): NodeOperationError {
+  const error = new NodeOperationError(node, message, { description: describe(facts), itemIndex });
+  FACTS.set(error, facts);
+  return error;
+}
+
+/** The facts of a gateway answer, without undefined members. */
+function answerFacts(reason: string, status: number | undefined, code: string | undefined): Facts {
+  return {
+    reason,
+    ...(status === undefined ? {} : { status }),
+    ...(code === undefined ? {} : { gatewayCode: code }),
+  };
+}
+
+/**
+ * The n8n error to raise for a failure of item `itemIndex` (see the
+ * module comment). n8n's own node errors pass through unchanged; an
+ * error that is not a coded lib or node error is reported as unexpected,
+ * without its message.
+ */
+export function toNodeError(node: INode, error: unknown, itemIndex: number): NodeError {
+  if (error instanceof NodeError) return error;
+  if (error instanceof PaymentRequiredError) {
+    const facts = answerFacts(error.code, 402, error.gatewayCode);
+    return apiError(node, 'The gateway answered 402 Payment Required', facts, itemIndex);
+  }
+  if (error instanceof GatewayRequestError) {
+    const facts = answerFacts(error.code, error.status, error.gatewayCode);
+    const message = `The gateway refused the request with status ${String(error.status)}`;
+    return apiError(node, message, facts, itemIndex);
+  }
+  if (error instanceof GatewayUnavailableError) {
+    const facts = answerFacts(error.code, error.lastStatus, undefined);
+    const attempts = String(error.attempts);
+    const message = `The gateway gave no final answer after ${attempts} attempts; the outcome is unknown`;
+    return apiError(node, message, facts, itemIndex);
+  }
+  if (error instanceof KonsulinError) {
+    const message = PHRASES.get(error.code) ?? sentence(error.message);
+    return operationError(node, message, { reason: error.code }, itemIndex);
+  }
+  const unexpected = { reason: 'internal.unexpected' };
+  return operationError(node, 'The operation failed unexpectedly', unexpected, itemIndex);
+}
+
+/**
+ * The JSON of the error item `continueOnFail()` outputs for `error` (a
+ * result of {@link toNodeError}): its message, reason code and status
+ * facts. n8n's own errors carry the reason `n8n.error`.
+ */
+export function errorItemJson(error: NodeError): IDataObject {
+  const facts = FACTS.get(error) ?? { reason: 'n8n.error' };
+  return { error: error.message, ...facts };
+}

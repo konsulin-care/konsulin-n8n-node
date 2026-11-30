@@ -1,0 +1,36 @@
+# Git hooks (install with `mise run hooks`). Every job is one qc call; all
+# logic lives in scripts/qc.sh, the same entry point CI uses. `--` keeps mise
+# from reading the check flags as its own.
+min_version: 2.2.4
+
+pre-commit:
+  parallel: true
+  jobs:
+    - name: format
+      run: mise run qc -- --format
+    - name: lint
+      run: mise run qc -- --lint
+    - name: typecheck
+      run: mise run qc -- --typecheck
+    - name: lines
+      run: mise run qc -- --lines
+    - name: secrets
+      run: mise run qc -- --secrets
+
+pre-push:
+  piped: true
+  jobs:
+    - name: test
+      run: mise run qc -- --test
+    - name: secrets
+      run: mise run qc -- --secrets
+      # qc reads git's pre-push ref list from stdin to scan only pushed commits.
+      use_stdin: true
+      env:
+        QC_PUSH_STDIN: '1'
+    - name: audit
+      run: mise run qc -- --audit
+    - name: build
+      run: mise run qc -- --build
+    - name: pack
+      run: mise run qc -- --pack

@@ -1,0 +1,10 @@
+{
+  "source": "RFC 9449 Section 4.2 Figure 4 (DPoP proof header jwk) and Section 6.1 Figure 9 (jkt of that key)",
+  "publicJwk": {
+    "kty": "EC",
+    "x": "l8tFrhx-34tV3hRICRDY9zCkDlpBhF42UQUfWVAWBFs",
+    "y": "9VE4jf_Ok_o64zbTTlcuNJajHmt6v9TDVrU0CdvGRDA",
+    "crv": "P-256"
+  },
+  "thumbprint": "0ZcOCORZNYy-DWpqq30jZyJGHTN0d2HglBV3uiguA4I"
+}

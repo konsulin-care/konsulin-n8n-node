@@ -1,0 +1,21 @@
+# Toolchain for n8n-nodes-konsulin. Exact pins only; npm is the one bundled
+# with the pinned node. Every quality check runs through `mise run qc`, the
+# same entry point lefthook and CI use.
+[tools]
+node = "24.22.3"
+lefthook = "2.2.4"
+gitleaks = "8.30.1"
+actionlint = "1.7.12"
+
+[tasks.qc]
+# mise keeps `--help` for itself: use `mise run qc -- --help` for the usage.
+description = "Quality gate: --format --lint --typecheck --lines --secrets --audit --test --build --pack (default: all nine) plus opt-in --actions --e2e"
+run = "bash scripts/qc.sh"
+
+[tasks.deps]
+description = "Install the locked devDependencies without lifecycle scripts"
+run = "npm ci --ignore-scripts"
+
+[tasks.hooks]
+description = "Install the lefthook pre-commit and pre-push hooks"
+run = "lefthook install"

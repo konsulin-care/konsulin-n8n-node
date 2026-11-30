@@ -1,0 +1,14 @@
+# gitleaks configuration for `mise run qc --secrets` (lefthook and CI).
+# The full default ruleset applies everywhere. The single exception is the
+# public SDK/RFC test vectors, whose key material is published, vector-only
+# and documented in test/vectors/README.md. Inline `gitleaks:allow` comments
+# and .gitleaksignore files are disregarded by scripts/lib/secrets-scan.sh.
+title = "n8n-nodes-konsulin"
+minVersion = "v8.30.0"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Public SDK and RFC test vectors (vector-only key material)"
+paths = ['''^test/vectors/''']
