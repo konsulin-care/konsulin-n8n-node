@@ -80,7 +80,10 @@ describe('package.json identity', () => {
   it('registers the credential and every node, each built from a committed source', () => {
     const n8n = objectField(pkg, 'n8n');
     expect(n8n['credentials']).toEqual(['dist/credentials/KonsulinGatewayApi.credentials.js']);
-    expect(n8n['nodes']).toEqual(['dist/nodes/KonsulinTrigger/KonsulinTrigger.node.js']);
+    expect(n8n['nodes']).toEqual([
+      'dist/nodes/KonsulinGateway/KonsulinGateway.node.js',
+      'dist/nodes/KonsulinTrigger/KonsulinTrigger.node.js',
+    ]);
     for (const entry of [...(n8n['credentials'] as string[]), ...(n8n['nodes'] as string[])]) {
       const source = entry.replace(/^dist\//, '').replace(/\.js$/, '.ts');
       expect(repoFileExists(source), source).toBe(true);

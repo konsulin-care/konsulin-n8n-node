@@ -31,6 +31,7 @@
       "dist/credentials/KonsulinGatewayApi.credentials.js"
     ],
     "nodes": [
+      "dist/nodes/KonsulinGateway/KonsulinGateway.node.js",
       "dist/nodes/KonsulinTrigger/KonsulinTrigger.node.js"
     ]
   },
