@@ -24,7 +24,7 @@ concurrency:
 jobs:
   quality:
     name: quality
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
       - name: Check out (full history for gitleaks)
@@ -46,7 +46,7 @@ jobs:
 
   node-compat:
     name: node-compat (${{ matrix.leg }})
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -80,7 +80,7 @@ jobs:
 
   e2e-n8n:
     name: e2e-n8n
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     steps:
       # Docker and openssl come with the runner. The n8n image is pinned by
@@ -101,7 +101,7 @@ jobs:
 
   actionlint:
     name: actionlint
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
       - name: Check out
@@ -118,7 +118,7 @@ jobs:
 
   dependency-review:
     name: dependency-review
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
       # Compares the dependency graph of base and head through the API: no
