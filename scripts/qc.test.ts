@@ -18,11 +18,6 @@ const DEFAULT_FLAGS = [
 ];
 const OPT_IN_FLAGS = ['--actions', '--e2e'];
 
-/** Flags that later tasks implement; until then they must fail, never pass silently. */
-const NOT_IMPLEMENTED: Record<string, string> = {
-  '--e2e': 'T12',
-};
-
 const SLOW = QC_TIMEOUT;
 
 describe('qc.sh command line', () => {
@@ -38,6 +33,7 @@ describe('qc.sh command line', () => {
     expect(run.stdout).toContain('mise run qc -- [flags]');
     expect(run.stdout).not.toContain('arrives in T02');
     expect(run.stdout).not.toContain('arrives in T03');
+    expect(run.stdout).not.toContain('arrives in T12');
   });
 
   it('rejects an unknown flag with usage and exit code 2', () => {
@@ -54,11 +50,13 @@ describe('qc.sh command line', () => {
     expect(run.stderr).toContain('QC_SCOPE');
   });
 
-  it.each(Object.entries(NOT_IMPLEMENTED))('fails %s as not implemented yet (%s)', (flag, task) => {
-    const run = qc([flag], { QC_SCOPE: 'all' });
+  it('runs --e2e against Docker, failing fast and clearly when the daemon is unreachable', () => {
+    const run = qc(['--e2e'], { QC_SCOPE: 'all', DOCKER_HOST: 'unix:///nonexistent/docker.sock' });
     expect(run.status).not.toBe(0);
-    expect(run.stdout).toContain(`==> ${flag.slice(2)}`);
-    expect(run.stderr).toContain(`not implemented yet (${task})`);
+    expect(run.stdout).toContain('==> e2e');
+    expect(run.stderr).toContain('e2e: the Docker daemon is not reachable');
+    expect(run.stderr).not.toContain('not implemented yet');
+    expect(run.stderr).toContain('qc: FAILED: e2e');
   });
 });
 

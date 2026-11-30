@@ -44,7 +44,8 @@ Default checks:
 Opt-in checks (never part of the default set):
   --actions    actionlint over every .github/workflows/*.yml|*.yaml (any
                scope); uses shellcheck when it is on PATH, never requires it
-  --e2e        real-n8n smoke test in Docker (arrives in T12)
+  --e2e        builds, then runs the real-n8n smoke test in Docker (e2e/run.sh)
+               against the image pinned by digest in e2e/n8n-image.txt
 
 Other:
   --help       show this help
@@ -155,10 +156,6 @@ run_check() {
   node $flags scripts/checks/run.mts "$@"
 }
 
-not_implemented() {
-  die "--$1 is not implemented yet ($2)"
-}
-
 # --- Checks --------------------------------------------------------------
 
 check_format() {
@@ -250,7 +247,12 @@ check_actions() {
   bash scripts/lib/actions-lint.sh .
 }
 
-check_e2e() { not_implemented e2e T12; }
+check_e2e() {
+  require_deps
+  bash e2e/run.sh preflight
+  check_build
+  bash e2e/run.sh
+}
 
 # --- Run -----------------------------------------------------------------
 
