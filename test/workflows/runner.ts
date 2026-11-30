@@ -1,10 +1,11 @@
 /**
  * Workflow-level harness: runs an example workflow (examples/*.json) the
- * way n8n runs it for one HTTP request. The Konsulin Trigger's webhook
- * answers or defers; then each node of the chain runs on the previous
- * node's output, with parameters evaluated by n8n-workflow's expression
- * engine over the run data (see run-data.ts). The Konsulin Gateway node
- * runs as is, answering through the trigger's response like n8n's
+ * way n8n runs it for one HTTP request. The Konsulin Trigger's own
+ * `webhook()` answers or defers; then each node of the chain runs on the
+ * previous node's output, with parameters evaluated by n8n-workflow's
+ * expression engine over the run data (see run-data.ts). The Konsulin
+ * Gateway node's own `execute()` runs, answering through the trigger's
+ * response like n8n's
  * `sendResponse` (first answer wins); Set and No Operation are emulated
  * (core-nodes.ts). A deferred request nobody answered gets n8n's answer:
  * the static 500, or 500 "Error in workflow" when a node failed.
@@ -12,10 +13,15 @@
  * The mock gateway, our party (the credential) and the caller party are
  * per instance; keys are generated at run time.
  */
-import type { INode, INodeExecutionData, IWorkflowSettings } from 'n8n-workflow';
+import type {
+  IExecuteFunctions,
+  INode,
+  INodeExecutionData,
+  IWebhookFunctions,
+  IWorkflowSettings,
+} from 'n8n-workflow';
 
 import { KonsulinGateway } from '../../nodes/KonsulinGateway/KonsulinGateway.node';
-import { runGatewayNode } from '../../nodes/KonsulinGateway/execute';
 import type { GatewayContext } from '../../nodes/KonsulinGateway/execute';
 import { KonsulinTrigger } from '../../nodes/KonsulinTrigger/KonsulinTrigger.node';
 import type { MockGateway } from '../mock-gateway/mock-gateway';
@@ -26,7 +32,8 @@ import { referenceOpen } from '../helpers/jwe';
 import { mockHttpRequestHelpers } from '../helpers/n8n-http';
 import { evaluateWebhookField } from '../helpers/n8n-workflow';
 import { TriggerHarness } from '../helpers/trigger';
-import type { FakeRequest, FakeResponse } from '../helpers/trigger';
+import { FakeResponse } from '../helpers/trigger';
+import type { FakeRequest } from '../helpers/trigger';
 import { runNoOp, runSet } from './core-nodes';
 import { answerAsN8n, respondAsN8n, snapshot } from './n8n-response';
 import type { WorkflowRun } from './n8n-response';
@@ -133,7 +140,10 @@ export class ExampleWorkflow {
     const triggerNode = this.#triggerNode();
     this.trigger.parameters = structuredClone(triggerNode.parameters);
     this.trigger.settings = this.settings;
-    const { result, response } = await this.trigger.run(request);
+    // The node's own webhook(), on the harness's typed fake of the webhook context.
+    const response = new FakeResponse();
+    const context = this.trigger.context(request, response) as unknown as IWebhookFunctions;
+    const result = await NODE_CLASSES[NODE_TYPES.trigger].webhook.call(context);
     // The trigger's own answer reaches the client before the workflow runs.
     if (response.headersSent) response.deliver();
     const items = result.workflowData?.[0];
@@ -242,10 +252,9 @@ export class ExampleWorkflow {
         getBinaryDataBuffer: () => Promise.reject(new Error('the examples carry no binary data')),
       },
     };
-    const [items = []] = await runGatewayNode(context, {
-      now: () => Date.now(),
-      sleep: () => Promise.resolve(),
-    });
+    // The node's own execute(): the wall clock (faked by the tests) and n8n's sleep.
+    const gatewayNode = NODE_CLASSES[NODE_TYPES.gateway];
+    const [items = []] = await gatewayNode.execute.call(context as unknown as IExecuteFunctions);
     return items;
   }
 }
