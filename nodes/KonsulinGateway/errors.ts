@@ -22,6 +22,7 @@ export type ActionErrorCode =
   | 'action.operation'
   | 'reply.deadline'
   | 'reply.respond_sync'
+  | 'reply.already_answered'
   | 'reply.no_ticket'
   | 'reply.ticket_expiring'
   | 'reply.answered'
@@ -41,6 +42,8 @@ const ACTION_MESSAGES: Readonly<Record<ActionErrorCode, string>> = {
   'reply.deadline':
     'The sync reply deadline (13 seconds after arrival) has passed; nothing was sent',
   'reply.respond_sync': 'Respond answers async invocations only; answer sync ones with Send Result',
+  'reply.already_answered':
+    'The Konsulin Trigger already answered this invocation (Respond: Immediately); nothing was sent',
   'reply.no_ticket': 'This async invocation carries no result ticket, so no result can be sent',
   'reply.ticket_expiring': 'The result ticket expires in less than 60 seconds; nothing was sent',
   'reply.answered': 'This invocation was already answered in this run',

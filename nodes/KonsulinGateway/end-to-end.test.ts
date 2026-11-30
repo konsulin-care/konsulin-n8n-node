@@ -141,6 +141,16 @@ describe('Konsulin Trigger to Send Result: async', () => {
     expect(dataAtCaller(recorded?.result ?? '')).toEqual({ answer: 'pong' });
   });
 
+  it('refuses Respond after a trigger that acknowledged immediately', async () => {
+    const run = await trigger.run(asyncDeliveryWithTicket('wh-e2e-respond-late'));
+    expect(run.response.text).toBe('{"status":"accepted"}');
+    action.parameters = { operation: 'respond' };
+    action.items = [emittedItem(run)];
+    action.continueOnFail = true;
+    expect(onlyJson(await action.run())['reason']).toBe('reply.already_answered');
+    expect(action.responses).toEqual([]);
+  });
+
   it('posts the result of a delivery the trigger acknowledged immediately', async () => {
     const run = await trigger.run(asyncDeliveryWithTicket('wh-e2e-immediate'));
     expect(run.response.text).toBe('{"status":"accepted"}');

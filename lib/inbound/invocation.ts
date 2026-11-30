@@ -90,7 +90,9 @@ function metaOf(
 /**
  * The reply context: sync replies are due {@link SYNC_REPLY_WINDOW_MS}
  * after arrival; async replies go back through the gateway, with the
- * verified ticket and its expiry when the body carried one.
+ * verified ticket and its expiry when the body carried one. It records
+ * who answers the HTTP request: the trigger itself for async in
+ * Respond-Immediately mode (`now`), else the workflow (`node`).
  */
 function replyContext(
   body: InvocationBody,
@@ -101,11 +103,19 @@ function replyContext(
   const { claims, receivedAt } = verified;
   const common = { v: 1, to: claims.sub, service, webhookId: claims.webhookId } as const;
   if (body.mode === 'sync') {
-    return { ...common, mode: 'sync', deadline: receivedAt + SYNC_REPLY_WINDOW_MS };
+    const deadline = receivedAt + SYNC_REPLY_WINDOW_MS;
+    return { ...common, mode: 'sync', respond: 'node', deadline };
   }
+  const respond = verified.settings.respond === 'immediately' ? 'now' : 'node';
   return ticket === undefined
-    ? { ...common, mode: 'async' }
-    : { ...common, mode: 'async', resultTicket: ticket.token, resultTicketExp: ticket.exp };
+    ? { ...common, mode: 'async', respond }
+    : {
+        ...common,
+        mode: 'async',
+        respond,
+        resultTicket: ticket.token,
+        resultTicketExp: ticket.exp,
+      };
 }
 
 /** The verified ticket, or the refusal for a ticket that failed (401, or 503). */

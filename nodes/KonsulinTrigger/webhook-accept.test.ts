@@ -50,7 +50,8 @@ describe('Konsulin Trigger webhook: async, answered immediately', () => {
     const { json } = emittedItem(run);
     const reply = (json['konsulin'] as Record<string, unknown>)['reply'];
     const context = openReplyHandle(reply, harness.encPrivateKey, SELF);
-    expect(context).toMatchObject({ to: CALLER, service: SERVICE, mode: 'async' });
+    // Answered immediately: the handle tells Respond the trigger already answered.
+    expect(context).toMatchObject({ to: CALLER, service: SERVICE, mode: 'async', respond: 'now' });
     const text = JSON.stringify(run.result);
     const token = String(request.headers['authorization']).slice('Bearer '.length);
     expect(text).not.toContain(token);
@@ -106,6 +107,7 @@ describe('Konsulin Trigger webhook: answered by the workflow', () => {
     expect(meta['mode']).toBe('sync');
     const context = openReplyHandle(meta['reply'], harness.encPrivateKey, SELF);
     expect(context.deadline).toBe(NOW * 1000 + 13_000);
+    expect(context.respond).toBe('node');
   });
 
   it('defers both shapes on a both trigger', async () => {

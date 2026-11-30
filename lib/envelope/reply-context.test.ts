@@ -15,6 +15,7 @@ function context(overrides: Members = {}): Members {
     service: SERVICE,
     webhookId: 'wh-test-1',
     mode: 'sync',
+    respond: 'node',
     deadline: DEADLINE_MS,
     ...overrides,
   };
@@ -42,10 +43,24 @@ describe('readReplyContext', () => {
     expect(readReplyContext(withTicket)).toEqual(withTicket);
   });
 
+  it('accepts an async context the trigger answered immediately (respond now)', () => {
+    const immediate = asyncContext({ respond: 'now' });
+    expect(readReplyContext(immediate)).toEqual(immediate);
+  });
+
+  it('requires respond: node or now, and node for sync (the workflow always answers)', () => {
+    for (const respond of [undefined, '', 'immediately', 'NOW', 'deferred', 1, null, true]) {
+      expect(readReplyContext(context({ respond })), `sync ${String(respond)}`).toBeUndefined();
+      expect(readReplyContext(asyncContext({ respond })), String(respond)).toBeUndefined();
+    }
+    expect(readReplyContext(context({ respond: 'now' }))).toBeUndefined();
+  });
+
   it('returns the members in a fixed order whatever the input order', () => {
     const shuffled = {
       resultTicketExp: TICKET_EXP,
       mode: 'async',
+      respond: 'now',
       resultTicket: 'ticket',
       webhookId: 'wh',
       service: SERVICE,
@@ -58,11 +73,13 @@ describe('readReplyContext', () => {
       'service',
       'webhookId',
       'mode',
+      'respond',
       'resultTicket',
       'resultTicketExp',
     ]);
     const sync = {
       deadline: DEADLINE_MS,
+      respond: 'node',
       mode: 'sync',
       webhookId: 'wh',
       service: SERVICE,
@@ -75,6 +92,7 @@ describe('readReplyContext', () => {
       'service',
       'webhookId',
       'mode',
+      'respond',
       'deadline',
     ]);
   });

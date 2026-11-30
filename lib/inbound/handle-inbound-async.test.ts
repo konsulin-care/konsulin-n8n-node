@@ -69,6 +69,7 @@ describe('handleInbound: accepted async invocation', () => {
       service: SERVICE,
       webhookId: WEBHOOK_ID,
       mode: 'async',
+      respond: 'now',
     });
     expect(() => openReplyHandle(item.konsulin.reply, harness.encPrivateKey, CALLER)).toThrow();
   });
@@ -82,7 +83,10 @@ describe('handleInbound: accepted async invocation', () => {
       respond: 'deferred',
       webhookId: WEBHOOK_ID,
     });
-    expect(itemOf(outcome).konsulin.mode).toBe('async');
+    const { konsulin } = itemOf(outcome);
+    expect(konsulin.mode).toBe('async');
+    // The handle tells Respond that the workflow, not the trigger, answers.
+    expect(openReplyHandle(konsulin.reply, harness.encPrivateKey, SELF).respond).toBe('node');
   });
 
   it('keeps the delivery in flight until settled, then done with the status sent', async () => {

@@ -45,6 +45,7 @@ describe('handleInbound: sync invocation', () => {
       service: SERVICE,
       webhookId: WEBHOOK_ID,
       mode: 'sync',
+      respond: 'node',
       deadline: T0 - 2_000 + 13_000,
     });
   });
@@ -55,6 +56,8 @@ describe('handleInbound: sync invocation', () => {
       respond: 'immediately',
     });
     expect(outcome.respond).toBe('deferred');
+    const reply = itemOf(outcome).konsulin.reply;
+    expect(openReplyHandle(reply, harness.encPrivateKey, SELF).respond).toBe('node');
   });
 });
 
@@ -70,8 +73,10 @@ describe('handleInbound: both modes, decided by body shape', () => {
       accept: 'both',
       respond: 'immediately',
     });
-    expect(itemOf(outcome).konsulin.mode).toBe('async');
+    const { konsulin } = itemOf(outcome);
+    expect(konsulin.mode).toBe('async');
     expect(outcome.respond).toBe('deferred');
+    expect(openReplyHandle(konsulin.reply, harness.encPrivateKey, SELF).respond).toBe('node');
   });
 });
 

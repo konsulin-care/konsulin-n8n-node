@@ -33,6 +33,7 @@ const CONTEXT: ReplyContext = {
   service: SERVICE,
   webhookId: 'wh-foreign',
   mode: 'sync',
+  respond: 'node',
   deadline: Date.now() + 13_000,
 };
 

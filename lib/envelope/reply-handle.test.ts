@@ -24,6 +24,7 @@ const SYNC: ReplyContext = {
   service: SERVICE,
   webhookId: 'wh-test-1',
   mode: 'sync',
+  respond: 'node',
   deadline: 1_767_225_613_000,
 };
 const ASYNC: ReplyContext = {
@@ -32,6 +33,7 @@ const ASYNC: ReplyContext = {
   service: SERVICE,
   webhookId: 'wh-test-2',
   mode: 'async',
+  respond: 'node',
   resultTicket: 'opaque-ticket',
   resultTicketExp: 1_767_226_500,
 };
@@ -85,7 +87,7 @@ describe('sealReplyHandle and openReplyHandle', () => {
     ['async with a result ticket', ASYNC],
     [
       'async without a result ticket',
-      { v: 1, to: CALLER, service: SERVICE, webhookId: 'w', mode: 'async' },
+      { v: 1, to: CALLER, service: SERVICE, webhookId: 'w', mode: 'async', respond: 'now' },
     ],
   ] as const)('round-trip a %s context', (_name, context) => {
     const handle = sealReplyHandle(context, encryption, SELF);
@@ -101,7 +103,7 @@ describe('sealReplyHandle and openReplyHandle', () => {
     expect(Buffer.from(payload, 'base64url').toString('base64url')).toBe(payload);
     const json = referenceOpen(handle, encryption, SELF);
     expect(json).toBe(
-      `{"v":1,"to":"${CALLER}","service":"${SERVICE}","webhookId":"wh-test-1","mode":"sync","deadline":1767225613000}`,
+      `{"v":1,"to":"${CALLER}","service":"${SERVICE}","webhookId":"wh-test-1","mode":"sync","respond":"node","deadline":1767225613000}`,
     );
     expect(Buffer.from(payload, 'base64url')).toHaveLength(12 + Buffer.byteLength(json) + 16);
   });
@@ -173,6 +175,9 @@ describe('sealReplyHandle and openReplyHandle', () => {
       JSON.stringify({ ...SYNC, deadline: undefined }),
       JSON.stringify({ ...SYNC, data: 'x' }),
       JSON.stringify({ ...ASYNC, resultTicketExp: undefined }),
+      // A handle without the respond member (fail closed: who answers is unknown).
+      JSON.stringify({ ...ASYNC, respond: undefined }),
+      JSON.stringify({ ...SYNC, respond: 'now' }),
     ];
     for (const content of contents) {
       expect(openCode(referenceSeal(content, encryption, SELF)), content).toBe('reply.invalid');

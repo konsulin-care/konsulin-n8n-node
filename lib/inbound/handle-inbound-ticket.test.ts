@@ -42,6 +42,7 @@ describe('handleInbound: result ticket accepted', () => {
       service: SERVICE,
       webhookId: WEBHOOK_ID,
       mode: 'async',
+      respond: 'now',
       resultTicket: ticket,
       resultTicketExp: NOW + RESULT_TICKET_LIFETIME_SECONDS,
     });

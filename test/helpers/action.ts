@@ -111,14 +111,15 @@ export class ActionHarness {
   }
 
   /**
-   * A reply handle sealed by our credential: sync and due in 13 s, with
-   * overrides (undefined removes a member).
+   * A reply handle sealed by our credential: sync, answered by the
+   * workflow and due in 13 s, with overrides (undefined removes a member).
    */
   handle(context: ContextOverrides = {}): string {
     const base = { v: 1, to: CALLER, service: SERVICE, webhookId: ACTION_WEBHOOK_ID };
     const full: Record<string, unknown> = {
       ...base,
       mode: 'sync',
+      respond: 'node',
       deadline: this.nowMs() + 13_000,
       ...context,
     };

@@ -49,6 +49,18 @@ describe('Respond', () => {
     expect(harness.responses).toEqual([]);
   });
 
+  it('refuses a handle whose trigger already answered (Respond: Immediately)', async () => {
+    harness.items = [
+      itemFor(harness.handle({ mode: 'async', respond: 'now', deadline: undefined })),
+    ];
+    const error = await refusal();
+    expect(error.message).toBe(
+      'The Konsulin Trigger already answered this invocation (Respond: Immediately); nothing was sent',
+    );
+    expect(error.description).toBe('Reason: reply.already_answered');
+    expect(harness.responses).toEqual([]);
+  });
+
   it('refuses a status outside the four it offers', async () => {
     harness.parameters['status'] = '={{ 201 }}';
     harness.items = [itemFor(asyncHandle())];
