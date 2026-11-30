@@ -38,8 +38,14 @@ audit, test, build, pack). Pass flags after `--`, for example
 - pre-commit: format, lint, typecheck, lines and secrets on the staged files.
 - pre-push: test, secrets, audit, build and pack.
 - CI (`.github/workflows/pr-check.yml`): all nine checks over the whole tree
-  and full history, the Node.js compatibility matrix, actionlint and dependency
-  review.
+  and full history, the Node.js compatibility matrix, the real-n8n smoke test
+  (`mise run qc -- --e2e`), actionlint and dependency review.
+
+`mise run qc -- --e2e` needs Docker and openssl. It runs the n8n image pinned by
+digest in `e2e/n8n-image.txt` (Renovate proposes bumps; review them like any
+dependency), generates every key and certificate for the run, and removes its
+containers, volume and temp directory afterwards. Run it before a pull request
+that touches the nodes, `lib/`, the examples or `e2e/`.
 
 Never use `--no-verify` for a commit that touches `*.ts`, `package.json`,
 `package-lock.json` or `.github/`. When a hook fails, fix the cause.
