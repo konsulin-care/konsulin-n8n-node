@@ -54,7 +54,10 @@ describe('qc.sh command line', () => {
     const run = qc(['--e2e'], { QC_SCOPE: 'all', DOCKER_HOST: 'unix:///nonexistent/docker.sock' });
     expect(run.status).not.toBe(0);
     expect(run.stdout).toContain('==> e2e');
-    expect(run.stderr).toContain('e2e: the Docker daemon is not reachable');
+    // Without a docker CLI at all, the preflight says so instead.
+    expect(run.stderr).toMatch(
+      /e2e: (?:the Docker daemon is not reachable|docker is not installed)/,
+    );
     expect(run.stderr).not.toContain('not implemented yet');
     expect(run.stderr).toContain('qc: FAILED: e2e');
   });
