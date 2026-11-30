@@ -2,16 +2,19 @@
  * Runs the Konsulin Gateway node: it reads the credential once, builds
  * the gateway transport over n8n's request helper (the credential's TLS
  * rules), then runs the chosen operation for each input item in order.
- * Every output item is paired with its input item.
+ * Every output item is paired with its input item. A failure is raised
+ * as a neutral n8n error (nodes/KonsulinGateway/errors.ts), or, with
+ * `continueOnFail()`, output as an error item while the next items run.
  */
-import { NodeOperationError, sleep } from 'n8n-workflow';
+import { sleep } from 'n8n-workflow';
 import type { IDataObject, IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
 
 import type { Sleep } from '../../lib/gateway/retry-policy';
 import type { Transport } from '../../lib/gateway/transport';
-import { loadGatewayCredential } from '../shared/credential-config';
+import { CREDENTIAL_NAME, parseGatewayCredential } from '../shared/credential-config';
 import type { GatewayCredential } from '../shared/credential-config';
 import { httpRequestTransport } from '../shared/transport';
+import { ActionError, errorItemJson, toNodeError } from './errors';
 import { sealResult } from './operations/seal-result';
 
 /** The parts of the n8n execute context the node uses. */
@@ -37,12 +40,16 @@ export interface GatewayNodeDeps {
   readonly sleep: Sleep;
 }
 
-/** What an operation runs with, for one item. */
-export interface OperationInput {
-  readonly context: GatewayContext;
-  readonly deps: GatewayNodeDeps;
+/** The credential and the transport built from it, shared by every item of a run. */
+interface Setup {
   readonly credential: GatewayCredential;
   readonly transport: Transport;
+}
+
+/** What an operation runs with, for one item. */
+export interface OperationInput extends Setup {
+  readonly context: GatewayContext;
+  readonly deps: GatewayNodeDeps;
   readonly itemIndex: number;
   readonly item: INodeExecutionData;
 }
@@ -56,26 +63,54 @@ const OPERATIONS: Readonly<Record<string, Operation>> = {
 
 const DEFAULT_DEPS: GatewayNodeDeps = { now: () => Date.now(), sleep };
 
+/** Reads and parses the credential (a refusal is a coded CredentialConfigError). */
+async function setUp(context: GatewayContext): Promise<Setup> {
+  const credential = parseGatewayCredential(await context.getCredentials(CREDENTIAL_NAME));
+  return { credential, transport: httpRequestTransport(context.helpers, credential.pins) };
+}
+
+/** Runs the item's operation. */
+async function runItem(
+  context: GatewayContext,
+  deps: GatewayNodeDeps,
+  setup: Promise<Setup>,
+  itemIndex: number,
+  item: INodeExecutionData,
+): Promise<IDataObject> {
+  const shared = await setup;
+  const operation = OPERATIONS[context.getNodeParameter('operation', itemIndex, '')];
+  if (operation === undefined) throw new ActionError('action.operation');
+  return await operation({ ...shared, context, deps, itemIndex, item });
+}
+
 /**
  * Runs the node on the items of `context`.
  *
  * @param deps - the clock and sleep; the wall clock and n8n's sleep by default
+ * @throws NodeOperationError or NodeApiError for the first failed item,
+ *   unless `continueOnFail()` holds
  */
 export async function runGatewayNode(
   context: GatewayContext,
   deps: GatewayNodeDeps = DEFAULT_DEPS,
 ): Promise<INodeExecutionData[][]> {
   const items = context.getInputData();
-  const credential = await loadGatewayCredential(context);
-  const transport = httpRequestTransport(context.helpers, credential.pins);
+  const setup = setUp(context);
+  // Settled per item below; this keeps an early rejection from going unhandled.
+  setup.catch(() => undefined);
   const output: INodeExecutionData[] = [];
   for (const [itemIndex, item] of items.entries()) {
-    const operation = OPERATIONS[context.getNodeParameter('operation', itemIndex, '')];
-    if (operation === undefined) {
-      throw new NodeOperationError(context.getNode(), 'The operation is not supported');
+    const outcome = await runItem(context, deps, setup, itemIndex, item).then(
+      (json) => ({ ok: true as const, json }),
+      (error: unknown) => ({ ok: false as const, error }),
+    );
+    if (outcome.ok) {
+      output.push({ json: outcome.json, pairedItem: { item: itemIndex } });
+      continue;
     }
-    const json = await operation({ context, deps, credential, transport, itemIndex, item });
-    output.push({ json, pairedItem: { item: itemIndex } });
+    const error = toNodeError(context.getNode(), outcome.error, itemIndex);
+    if (!context.continueOnFail()) throw error;
+    output.push({ json: errorItemJson(error), pairedItem: { item: itemIndex } });
   }
   return [output];
 }
