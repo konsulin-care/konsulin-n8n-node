@@ -54,6 +54,19 @@ function rawGet(
 }
 
 describe('mock gateway over HTTPS', () => {
+  it('listens on a chosen port when asked to (the e2e origin names it in advance)', async () => {
+    const probe = await start();
+    const { port } = probe.server;
+    await probe.server.close();
+    servers.splice(0);
+    const mock = createMockGateway();
+    const server = await mock.startHttpsServer({ cert: cert.certPem, key: cert.keyPem, port });
+    servers.push(server);
+    expect(server.port).toBe(port);
+    expect(server.url).toBe(`https://localhost:${String(port)}`);
+    expect(await rawGet(`${server.url}/.well-known/jwks`)).toBe(200);
+  });
+
   it('serves the gateway JWKS on a localhost TLS endpoint', async () => {
     const { mock, server } = await start();
     expect(server.url).toMatch(/^https:\/\/localhost:\d+$/);

@@ -18,6 +18,8 @@ export interface HttpsServerOptions {
   readonly key: string;
   /** Address to listen on; default 127.0.0.1. */
   readonly listenHost?: string;
+  /** Port to listen on; default an ephemeral one. */
+  readonly port?: number;
   /** Host name in the returned URL; default localhost. */
   readonly urlHost?: string;
 }
@@ -88,7 +90,7 @@ async function serve(
   reply.end(responseBody);
 }
 
-/** Starts an HTTPS server on an ephemeral port that answers with `handler`. */
+/** Starts an HTTPS server (an ephemeral port unless one is given) that answers with `handler`. */
 export function startHttpsServer(
   handler: Handler,
   options: HttpsServerOptions,
@@ -100,7 +102,7 @@ export function startHttpsServer(
   });
   return new Promise((resolve, reject) => {
     server.once('error', reject);
-    server.listen(0, options.listenHost ?? '127.0.0.1', () => {
+    server.listen(options.port ?? 0, options.listenHost ?? '127.0.0.1', () => {
       const { port } = server.address() as AddressInfo;
       resolve({
         url: `https://${options.urlHost ?? 'localhost'}:${String(port)}`,
