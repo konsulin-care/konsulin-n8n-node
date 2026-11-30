@@ -18,6 +18,7 @@ import { ActionError, errorItemJson, toNodeError } from './errors';
 import { respond } from './operations/respond';
 import { sealResult } from './operations/seal-result';
 import { sendResult } from './operations/send-result';
+import { signedRequestOperation } from './operations/signed-request';
 
 /** The parts of the n8n execute context the node uses. */
 export type GatewayContext = Pick<
@@ -65,6 +66,7 @@ const OPERATIONS: Readonly<Record<string, Operation>> = {
   respond,
   sealResult,
   sendResult,
+  signedRequest: signedRequestOperation,
 };
 
 const DEFAULT_DEPS: GatewayNodeDeps = { now: () => Date.now(), sleep };
