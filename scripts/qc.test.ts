@@ -1,6 +1,7 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { QC_TIMEOUT, qc, repoGit as git, stagedIndex } from '../test/helpers/qc';
@@ -19,6 +20,15 @@ const DEFAULT_FLAGS = [
 const OPT_IN_FLAGS = ['--actions', '--e2e'];
 
 const SLOW = QC_TIMEOUT;
+/** A qc run that stops at the e2e preflight: a few process spawns, even on a loaded runner. */
+const FAST = 15_000;
+
+/** Absolute path of `tool` on the current PATH; fails the test when it is missing. */
+function whichOnPath(tool: string): string {
+  const result = spawnSync('bash', ['-c', `command -v ${tool}`], { encoding: 'utf8' });
+  expect(result.status, `${tool} not found on PATH`).toBe(0);
+  return result.stdout.trim();
+}
 
 describe('qc.sh command line', () => {
   it('lists all eleven flags and the scope variable in --help', () => {
@@ -50,16 +60,63 @@ describe('qc.sh command line', () => {
     expect(run.stderr).toContain('QC_SCOPE');
   });
 
-  it('runs --e2e against Docker, failing fast and clearly when the daemon is unreachable', () => {
-    const run = qc(['--e2e'], { QC_SCOPE: 'all', DOCKER_HOST: 'unix:///nonexistent/docker.sock' });
-    expect(run.status).not.toBe(0);
-    expect(run.stdout).toContain('==> e2e');
-    // Without a docker CLI at all, the preflight says so instead.
-    expect(run.stderr).toMatch(
-      /e2e: (?:the Docker daemon is not reachable|docker is not installed)/,
+  describe('--e2e preflight', () => {
+    // Hermetic: the run never touches the host's Docker. A stub `docker`
+    // first on PATH stands in for a CLI whose daemon is unreachable, and
+    // DOCKER_HOST names a socket that cannot exist, so the result is the
+    // same with or without a real daemon (or docker CLI) on the machine.
+    let dir = '';
+    beforeAll(() => {
+      dir = mkdtempSync(join(tmpdir(), 'qc-e2e-'));
+      mkdirSync(join(dir, 'stub'));
+      writeFileSync(
+        join(dir, 'stub', 'docker'),
+        '#!/bin/sh\necho "Cannot connect to the Docker daemon at $DOCKER_HOST" >&2\nexit 1\n',
+        { mode: 0o755 },
+      );
+      // A PATH with only what qc.sh and e2e/run.sh need before the preflight.
+      mkdirSync(join(dir, 'nodocker'));
+      for (const tool of ['bash', 'dirname']) {
+        symlinkSync(whichOnPath(tool), join(dir, 'nodocker', tool));
+      }
+    });
+    afterAll(() => {
+      rmSync(dir, { recursive: true, force: true });
+    });
+
+    const env = (path: string): Record<string, string> => ({
+      QC_SCOPE: 'all',
+      PATH: path,
+      DOCKER_HOST: `unix://${join(dir, 'missing', 'docker.sock')}`,
+    });
+
+    it(
+      'fails fast and clearly when the Docker daemon is unreachable',
+      () => {
+        const run = qc(
+          ['--e2e'],
+          env(`${join(dir, 'stub')}${delimiter}${process.env['PATH'] ?? ''}`),
+        );
+        expect(run.status).not.toBe(0);
+        expect(run.stdout).toContain('==> e2e');
+        expect(run.stderr).toContain('e2e: the Docker daemon is not reachable');
+        expect(run.stderr).not.toContain('not implemented yet');
+        expect(run.stderr).toContain('qc: FAILED: e2e');
+      },
+      FAST,
     );
-    expect(run.stderr).not.toContain('not implemented yet');
-    expect(run.stderr).toContain('qc: FAILED: e2e');
+
+    it(
+      'fails fast and clearly when the docker CLI is not installed',
+      () => {
+        const run = qc(['--e2e'], env(join(dir, 'nodocker')));
+        expect(run.status).not.toBe(0);
+        expect(run.stdout).toContain('==> e2e');
+        expect(run.stderr).toContain('e2e: docker is not installed');
+        expect(run.stderr).toContain('qc: FAILED: e2e');
+      },
+      FAST,
+    );
   });
 });
 

@@ -20,7 +20,11 @@ die() {
 }
 
 command -v docker >/dev/null 2>&1 || die "docker is not installed"
-docker info >/dev/null 2>&1 || die "the Docker daemon is not reachable"
+# `docker version` needs one round trip to the daemon; unlike `docker info`
+# it does not first start every CLI plugin binary to read its metadata,
+# which can take seconds on a cold, busy machine.
+docker version --format '{{.Server.Version}}' >/dev/null 2>&1 ||
+  die "the Docker daemon is not reachable"
 [ "${1:-}" = preflight ] && exit 0
 
 command -v openssl >/dev/null 2>&1 || die "openssl is not installed"
