@@ -32,6 +32,7 @@ fails when this list and the workflow drift apart.
 - `quality`
 - `node-compat (floor)`
 - `node-compat (lts)`
+- `e2e-n8n`
 - `actionlint`
 - `dependency-review`
 

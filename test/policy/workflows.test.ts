@@ -198,6 +198,16 @@ describe('pr-check.yml jobs', () => {
     expect(runsOf(job)).toEqual(['mise run deps', 'mise run qc -- --typecheck --test --build']);
   });
 
+  it('e2e-n8n: runs the real-n8n smoke test through qc, with no service or job container', () => {
+    const job = jobOf(prCheck(), 'e2e-n8n');
+    expect(job['runs-on']).toBe('ubuntu-24.04');
+    expect(job['timeout-minutes']).toBeLessThanOrEqual(30);
+    expect(Object.hasOwn(job, 'services')).toBe(false);
+    expect(Object.hasOwn(job, 'container')).toBe(false);
+    expect(Object.hasOwn(job, 'env')).toBe(false);
+    expect(runsOf(job)).toEqual(['mise run deps', 'mise run qc -- --e2e']);
+  });
+
   it('actionlint: lints the workflows through qc', () => {
     expect(runsOf(jobOf(prCheck(), 'actionlint'))).toEqual(['mise run qc -- --actions']);
   });

@@ -24,6 +24,10 @@
 /audit-allowlist.json     @konsulin-care/maintainers
 /renovate.json            @konsulin-care/maintainers
 
+# Real-n8n smoke test (runs containers in CI) and the importable examples
+/e2e/                     @konsulin-care/maintainers
+/examples/                @konsulin-care/maintainers
+
 # Conformance vectors, policy tests and the binding decision record
 /test/vectors/            @konsulin-care/maintainers
 /test/policy/             @konsulin-care/maintainers

@@ -4,6 +4,7 @@ import { readRepoFile, readRepoJson, repoFileExists } from '../helpers/repo';
 import { asRecord, isRecord, jobOf, loadWorkflow, matrixInclude } from '../helpers/workflows';
 
 const PR_CHECK = '.github/workflows/pr-check.yml';
+const N8N_IMAGE = 'e2e/n8n-image.txt';
 
 function config(): Record<string, unknown> {
   expect(repoFileExists('renovate.json'), 'renovate.json is missing').toBe(true);
@@ -51,6 +52,24 @@ function expectedWorkflowDeps(): { deps: string[]; floor: string } {
 function filePatternMatches(pattern: string, path: string): boolean {
   const regex = /^\/(.*)\/([a-z]*)$/.exec(pattern);
   return regex !== null && new RegExp(regex[1] ?? '', regex[2]).test(path);
+}
+
+/** The regex custom managers of renovate.json. */
+function regexManagers(): Record<string, unknown>[] {
+  const managers = config()['customManagers'];
+  expect(Array.isArray(managers)).toBe(true);
+  return (managers as unknown[])
+    .map((entry, index) => asRecord(entry, `customManagers[${String(index)}]`))
+    .filter((entry) => entry['customType'] === 'regex');
+}
+
+/** The one regex manager whose file patterns match `path`. */
+function regexManagerFor(path: string): Record<string, unknown> {
+  const matching = regexManagers().filter((manager) =>
+    strings(manager['managerFilePatterns']).some((pattern) => filePatternMatches(pattern, path)),
+  );
+  expect(matching, `exactly one regex manager for ${path}`).toHaveLength(1);
+  return matching[0] ?? {};
 }
 
 describe('renovate.json', () => {
@@ -121,18 +140,7 @@ describe('renovate.json', () => {
   });
 
   it('tracks the annotated Node LTS leg of the workflow but not the engines floor', () => {
-    const managers = config()['customManagers'];
-    expect(Array.isArray(managers)).toBe(true);
-    const regexManagers = (managers as unknown[])
-      .map((entry, index) => asRecord(entry, `customManagers[${String(index)}]`))
-      .filter((entry) => entry['customType'] === 'regex');
-    expect(regexManagers).toHaveLength(1);
-    const manager = regexManagers[0] ?? {};
-    expect(
-      strings(manager['managerFilePatterns']).some((pattern) =>
-        filePatternMatches(pattern, PR_CHECK),
-      ),
-    ).toBe(true);
+    const manager = regexManagerFor(PR_CHECK);
 
     const text = readRepoFile(PR_CHECK);
     const found = strings(manager['matchStrings']).flatMap((source) =>
@@ -146,5 +154,19 @@ describe('renovate.json', () => {
     expect(deps.sort()).toEqual(expected.deps);
     expect(expected.floor).toMatch(/^\d+\.\d+\.\d+$/);
     expect(deps.join('\n')).not.toContain(` ${expected.floor}`);
+  });
+
+  it('tracks the e2e n8n image by version and digest, and nothing else with regex managers', () => {
+    expect(regexManagers()).toHaveLength(2);
+    const manager = regexManagerFor(N8N_IMAGE);
+    expect(manager['datasourceTemplate']).toBe('docker');
+    const text = readRepoFile(N8N_IMAGE);
+    const found = strings(manager['matchStrings']).flatMap((source) =>
+      [...text.matchAll(new RegExp(source, 'g'))].map((match) => match.groups ?? {}),
+    );
+    const [, depName, currentValue, currentDigest] =
+      /^([^:@]+):([^:@]+)@(sha256:[0-9a-f]{64})$/.exec(text.trim()) ?? [];
+    expect(depName).toBe('n8nio/n8n');
+    expect(found).toEqual([{ depName, currentValue, currentDigest }]);
   });
 });

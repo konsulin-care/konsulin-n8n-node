@@ -21,6 +21,15 @@
       "matchStrings": [
         "# renovate: datasource=(?<datasource>[\\w-]+) depName=(?<depName>[\\w./-]+)\\n\\s*(?:- )?[\\w-]+: (?<currentValue>\\d[\\w.+-]*)"
       ]
+    },
+    {
+      "customType": "regex",
+      "description": "The n8n image of the real-n8n smoke test, pinned by version and digest; non-major bumps join the chore(deps) group",
+      "managerFilePatterns": ["/^e2e/n8n-image\\.txt$/"],
+      "matchStrings": [
+        "(?<depName>n8nio/n8n):(?<currentValue>\\d+\\.\\d+\\.\\d+)@(?<currentDigest>sha256:[0-9a-f]{64})"
+      ],
+      "datasourceTemplate": "docker"
     }
   ],
   "packageRules": [
