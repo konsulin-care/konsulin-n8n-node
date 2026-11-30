@@ -17,6 +17,8 @@ tests; it protects nothing, and no gateway, party or deployment uses it.
   vectors from the SDK are deliberately left out.
 - This is the only place private keys may be committed. Tests that need any
   other key generate it at runtime.
+- Secret scanners skip only this directory: `.gitleaks.toml` allowlists
+  `^test/vectors/` and `.gitguardian.yaml` ignores `test/vectors/**`.
 
 ## SDK vectors (`sdk-v0.1.1/`)
 
