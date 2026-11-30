@@ -5,10 +5,18 @@
  * `application/jose`, decision C10) and an optional X-Quota-Remaining.
  * The deadline (13 s after arrival) is checked before and after sealing:
  * a late result is never sent, so the trigger's static 500 applies.
+ *
+ * An async result is posted to the gateway with the invocation's result
+ * ticket: sealed once, then sent with one Idempotency-Key and identical
+ * bytes on up to three attempts (decision C6). A ticket with less than
+ * 60 s left, before or after sealing, is refused locally, so a ticket
+ * that expires between retries can never read as `already_reported`
+ * (decision C4).
  */
 import type { IDataObject } from 'n8n-workflow';
 
 import type { ReplyContext } from '../../../lib/envelope/reply-context';
+import { postResult } from '../../../lib/gateway/post-result';
 import { ActionError } from '../errors';
 import type { OperationInput } from '../execute';
 import {
@@ -19,6 +27,9 @@ import {
   resultPayload,
   sealReply,
 } from './reply';
+
+/** Least ticket lifetime left for an async result to be sent, in milliseconds. */
+export const TICKET_MARGIN_MS = 60_000;
 
 /** X-Quota-Remaining values: 1 to 18 digits. */
 const QUOTA = /^\d{1,18}$/;
@@ -65,10 +76,36 @@ async function sendSync(
   return { status: 'sent', webhookId: reply.webhookId };
 }
 
+/** @throws ActionError `reply.ticket_expiring` with less than 60 s left on the ticket */
+function checkTicketLife(expSeconds: number, nowMs: number): void {
+  if (expSeconds * 1000 - nowMs < TICKET_MARGIN_MS) throw new ActionError('reply.ticket_expiring');
+}
+
+/** Seals the result once and posts it with the result ticket (see the module comment). */
+async function sendAsync(
+  input: OperationInput,
+  reply: ReplyContext,
+  quota: string | undefined,
+): Promise<IDataObject> {
+  const { resultTicket: ticket, resultTicketExp: exp, webhookId } = reply;
+  if (quota !== undefined) throw new ActionError('reply.quota_async');
+  if (ticket === undefined || exp === undefined) throw new ActionError('reply.no_ticket');
+  checkTicketLife(exp, input.deps.now());
+  const jwe = await sealReply(input, reply, await resultPayload(input));
+  checkTicketLife(exp, input.deps.now());
+  const { credential, transport, deps } = input;
+  const outcome = await postResult(
+    { webhookId, ticket, jwe },
+    { origin: credential.origin, transport, sleep: deps.sleep },
+  );
+  return { status: outcome.status, webhookId };
+}
+
 /** Send Result: answers the item's invocation with its sealed result. */
 export async function sendResult(input: OperationInput): Promise<IDataObject> {
   const reply = openReply(input);
   const quota = quotaOf(input.context.getNodeParameter('quotaRemaining', input.itemIndex, ''));
-  if (reply.mode !== 'sync') throw new ActionError('action.operation');
-  return await sendSync(input, reply, quota);
+  return reply.mode === 'sync'
+    ? await sendSync(input, reply, quota)
+    : await sendAsync(input, reply, quota);
 }
