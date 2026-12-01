@@ -118,16 +118,27 @@ describe('ESLint config', () => {
     return Array.isArray(entry) ? entry[0] : entry;
   }
 
-  it('applies strict type-checked rules to every TypeScript file', async () => {
-    expect(repoFileExists('eslint.config.mjs')).toBe(true);
-    for (const file of ['lib/x/y.ts', 'nodes/A/A.node.ts', 'test/x.test.ts', 'scripts/x.test.ts']) {
-      const rules = await rulesFor(file);
-      expect(severity(rules, '@typescript-eslint/no-explicit-any'), file).toBe(2);
-      expect(severity(rules, '@typescript-eslint/consistent-type-imports'), file).toBe(2);
-      expect(severity(rules, '@typescript-eslint/no-unsafe-assignment'), file).toBe(2);
-      expect(severity(rules, 'prefer-const'), file).toBe(2);
-    }
-  });
+  it(
+    'applies strict type-checked rules to every TypeScript file',
+    async () => {
+      expect(repoFileExists('eslint.config.mjs')).toBe(true);
+      for (const file of [
+        'lib/x/y.ts',
+        'nodes/A/A.node.ts',
+        'test/x.test.ts',
+        'scripts/x.test.ts',
+      ]) {
+        const rules = await rulesFor(file);
+        expect(severity(rules, '@typescript-eslint/no-explicit-any'), file).toBe(2);
+        expect(severity(rules, '@typescript-eslint/consistent-type-imports'), file).toBe(2);
+        expect(severity(rules, '@typescript-eslint/no-unsafe-assignment'), file).toBe(2);
+        expect(severity(rules, 'prefer-const'), file).toBe(2);
+      }
+    },
+    // The project service builds the full type-checked program on first use,
+    // which exceeds vitest's 5s default on a cold cache.
+    30_000,
+  );
 
   it('applies the n8n community (cloud) rules to shipped sources but not tests', async () => {
     expect(repoFileExists('eslint.config.mjs')).toBe(true);
