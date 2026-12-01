@@ -1,4 +1,4 @@
-# n8n-nodes-konsulin
+# @konsulin/n8n-nodes-konsulin
 
 n8n community nodes that connect a self-hosted n8n to the Konsulin federation
 as a provider: verified gateway deliveries in, sealed results and signed
@@ -40,12 +40,12 @@ cannot install anything else:
 
 ```sh
 N8N_COMMUNITY_PACKAGES_MANAGED_BY_ENV=true
-N8N_COMMUNITY_PACKAGES='[{"name":"n8n-nodes-konsulin","version":"<exact version>","checksum":"<sha512 integrity>"}]'
+N8N_COMMUNITY_PACKAGES='[{"name":"@konsulin/n8n-nodes-konsulin","version":"<exact version>","checksum":"<sha512 integrity>"}]'
 N8N_UNVERIFIED_PACKAGES_ENABLED=true
 ```
 
 - Take the checksum from the registry for that exact version:
-  `npm view n8n-nodes-konsulin@<exact version> dist.integrity` prints the
+  `npm view @konsulin/n8n-nodes-konsulin@<exact version> dist.integrity` prints the
   `sha512-...` value to paste as `"checksum"`.
 - `N8N_UNVERIFIED_PACKAGES_ENABLED=true` is set explicitly because this package
   is not an n8n-verified node and newer n8n versions disable unverified
