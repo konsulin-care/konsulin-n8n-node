@@ -36,7 +36,7 @@ function objectField(record: Record<string, unknown>, key: string): Record<strin
 
 describe('package.json identity', () => {
   it('names the package and carries a semver version and description', () => {
-    expect(pkg['name']).toBe('n8n-nodes-konsulin');
+    expect(pkg['name']).toBe('@konsulin/n8n-nodes-konsulin');
     expect(pkg['version']).toMatch(EXACT_SEMVER);
     expect(pkg['description']).toBeTypeOf('string');
     expect(String(pkg['description']).length).toBeGreaterThan(20);
@@ -47,6 +47,7 @@ describe('package.json identity', () => {
     expect(objectField(pkg, 'repository')).toEqual({ type: 'git', url: `git+${REPO_URL}.git` });
     expect(pkg['homepage']).toBe(`${REPO_URL}#readme`);
     expect(objectField(pkg, 'bugs')).toEqual({ url: `${REPO_URL}/issues` });
+    expect(objectField(pkg, 'publishConfig')).toEqual({ access: 'public' });
   });
 
   it('declares the n8n community keyword, node engine and dist-only files', () => {
@@ -129,7 +130,7 @@ describe('lockfile', () => {
   it('is committed as lockfileVersion 3 for this package', () => {
     expect(repoFileExists('package-lock.json')).toBe(true);
     expect(lock['lockfileVersion']).toBe(3);
-    expect(lock['name']).toBe('n8n-nodes-konsulin');
+    expect(lock['name']).toBe('@konsulin/n8n-nodes-konsulin');
   });
 
   it('matches package.json devDependencies and resolves only from the npm registry', () => {

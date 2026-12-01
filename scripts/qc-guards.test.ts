@@ -95,7 +95,9 @@ describe('qc.sh --pack', () => {
     () => {
       const run = qc(['--build', '--pack'], { QC_SCOPE: 'all' });
       expect(run.status, run.stdout + run.stderr).toBe(0);
-      expect(run.stdout).toMatch(/==> pack\npack: \d+ file\(s\) in n8n-nodes-konsulin-[\d.]+\.tgz/);
+      expect(run.stdout).toMatch(
+        /==> pack\npack: \d+ file\(s\) in konsulin-n8n-nodes-konsulin-[\d.]+\.tgz/,
+      );
       expect(run.stdout).toMatch(/^ {2}package\.json$/m);
       expect(run.stdout).toMatch(/^ {2}LICENSE$/m);
     },
