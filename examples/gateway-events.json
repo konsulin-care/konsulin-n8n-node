@@ -8,7 +8,7 @@
       },
       "id": "00000000-0000-4000-8000-000000000031",
       "name": "Konsulin Trigger",
-      "type": "n8n-nodes-konsulin.konsulinTrigger",
+      "type": "@konsulin/n8n-nodes-konsulin.konsulinTrigger",
       "typeVersion": 1,
       "position": [0, 0],
       "credentials": {

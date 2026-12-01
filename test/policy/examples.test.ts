@@ -13,8 +13,8 @@ const EXAMPLES = [
   'sync-reply.json',
 ];
 
-const TRIGGER = 'n8n-nodes-konsulin.konsulinTrigger';
-const GATEWAY = 'n8n-nodes-konsulin.konsulinGateway';
+const TRIGGER = '@konsulin/n8n-nodes-konsulin.konsulinTrigger';
+const GATEWAY = '@konsulin/n8n-nodes-konsulin.konsulinGateway';
 /** Our nodes plus core pass-through steps; nothing that runs code or reaches the network. */
 const ALLOWED_TYPES = [TRIGGER, GATEWAY, 'n8n-nodes-base.noOp', 'n8n-nodes-base.set'];
 /** The placeholder credential reference every example uses (no instance ids). */
