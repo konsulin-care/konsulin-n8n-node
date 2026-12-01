@@ -12,7 +12,7 @@ import { request } from 'node:http';
 import { docker, dockerOk } from './docker';
 
 const HOME = '/home/node/.n8n';
-const PACKAGE_MOUNT = `${HOME}/nodes/node_modules/n8n-nodes-konsulin`;
+const PACKAGE_MOUNT = `${HOME}/nodes/node_modules/@konsulin/n8n-nodes-konsulin`;
 const N8N_PORT = '5678/tcp';
 
 /** Where the instance finds what the run generated. */

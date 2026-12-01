@@ -33,6 +33,11 @@ describe('e2e/run.sh', () => {
     expect(text).toContain('docker volume rm -f "$RUN_ID"');
     expect(text).toMatch(/WORK=\$\(mktemp -d /);
   });
+
+  it('extracts the tarball npm packs for the scoped package', () => {
+    expect(script()).toContain('n8n-nodes-konsulin-*.tgz');
+    expect(script()).toContain('konsulin-n8n-nodes-konsulin-*.tgz');
+  });
 });
 
 describe('e2e driver', () => {
@@ -53,6 +58,11 @@ describe('e2e driver', () => {
     const text = readRepoFile('e2e/n8n.ts');
     expect(text).toContain("'-e', 'N8N_ENCRYPTION_KEY'");
     expect(text).not.toMatch(/N8N_ENCRYPTION_KEY=/);
+  });
+
+  it('mounts the package where n8n scans community packages', () => {
+    const text = readRepoFile('e2e/n8n.ts');
+    expect(text).toContain('nodes/node_modules/@konsulin/n8n-nodes-konsulin');
   });
 
   it('blocks env access in nodes and turns execution saving off', () => {
