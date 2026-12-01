@@ -155,7 +155,13 @@ describe('Prettier config', () => {
     expect(repoFileExists('.prettierrc.json')).toBe(true);
     expect(readRepoJson('.prettierrc.json')).toMatchObject({ singleQuote: true });
     expect(readConfigLines('.prettierignore')).toEqual(
-      expect.arrayContaining(['dist/', 'coverage/', 'package-lock.json', 'test/vectors/**']),
+      expect.arrayContaining([
+        'dist/',
+        'coverage/',
+        'package-lock.json',
+        'test/vectors/**',
+        '.pi/',
+      ]),
     );
   });
 });

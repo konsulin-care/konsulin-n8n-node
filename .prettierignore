@@ -4,3 +4,7 @@ package-lock.json
 test/vectors/**
 # The binding decision record is kept byte-for-byte as approved.
 docs/decision-record.md
+# Generated pi workflow state (KB staging outbox, batch manifests, evidence
+# packs) is never source, and its manifests carry the baseHash values the
+# ingest step relies on, so it must never be reformatted.
+.pi/
