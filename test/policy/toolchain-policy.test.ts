@@ -153,9 +153,14 @@ describe('ESLint config', () => {
     }
   });
 
-  it('ignores build output, coverage and dependencies', async () => {
+  it('ignores build output, coverage, dependencies and local pi state', async () => {
     expect(repoFileExists('eslint.config.mjs')).toBe(true);
-    for (const file of ['dist/a.js', 'coverage/a.js', 'node_modules/a/index.js']) {
+    for (const file of [
+      'dist/a.js',
+      'coverage/a.js',
+      'node_modules/a/index.js',
+      '.pi/extensions/test.ts',
+    ]) {
       expect(await eslint.isPathIgnored(file), file).toBe(true);
     }
   });
