@@ -49,7 +49,7 @@ function unscopedTypeUses(): string[] {
     const text = readRepoFile(path);
     return Array.from(
       text.matchAll(UNSCOPED_TYPE),
-      (match) => `${path}:${String(lineOf(text, match.index ?? 0))}`,
+      (match) => `${path}:${String(lineOf(text, match.index))}`,
     );
   });
 }

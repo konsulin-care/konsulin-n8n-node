@@ -59,7 +59,7 @@ describe('README.md', () => {
   });
 
   it('names the scoped package in the pinned-install snippet', () => {
-    const snippet = doc('README.md').match(/N8N_COMMUNITY_PACKAGES='.*'/)?.[0] ?? '';
+    const snippet = /N8N_COMMUNITY_PACKAGES='.*'/.exec(doc('README.md'))?.[0] ?? '';
     expect(snippet).toContain('"name":"@konsulin/n8n-nodes-konsulin"');
   });
 
@@ -96,7 +96,7 @@ describe('docs/hardening.md', () => {
   });
 
   it('names the scoped package in the pinned-install snippet', () => {
-    const snippet = doc('docs/hardening.md').match(/N8N_COMMUNITY_PACKAGES='.*'/)?.[0] ?? '';
+    const snippet = /N8N_COMMUNITY_PACKAGES='.*'/.exec(doc('docs/hardening.md'))?.[0] ?? '';
     expect(snippet).toContain('"name":"@konsulin/n8n-nodes-konsulin"');
   });
 
