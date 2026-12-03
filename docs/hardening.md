@@ -1,8 +1,8 @@
 # Hardening runbook
 
-The n8n environment and operating rules `n8n-nodes-konsulin` is built for.
-Apply them before the first production delivery and check them after every n8n
-upgrade. Hosts are placeholders (`n8n.example.com`, `gateway.example.com`).
+The n8n environment and operating rules `@konsulin/n8n-nodes-konsulin` is built
+for. Apply them before the first production delivery and check them after every
+n8n upgrade. Hosts are placeholders (`n8n.example.com`, `gateway.example.com`).
 
 ## 1. Execution data
 
@@ -50,7 +50,7 @@ and its npm integrity checksum (see the [README](../README.md#install-pinned-and
 
 ```sh
 N8N_COMMUNITY_PACKAGES_MANAGED_BY_ENV=true
-N8N_COMMUNITY_PACKAGES='[{"name":"n8n-nodes-konsulin","version":"<exact version>","checksum":"<sha512 integrity>"}]'
+N8N_COMMUNITY_PACKAGES='[{"name":"@konsulin/n8n-nodes-konsulin","version":"<exact version>","checksum":"<sha512 integrity>"}]'
 N8N_UNVERIFIED_PACKAGES_ENABLED=true
 ```
 

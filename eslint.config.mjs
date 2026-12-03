@@ -4,7 +4,16 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig(
-  globalIgnores(['dist/', 'coverage/', 'node_modules/']),
+  globalIgnores([
+    'dist/',
+    'coverage/',
+    'node_modules/',
+    // Generated pi workflow state: the test tool it rewrites and its config.
+    // It is untyped by design, so it is not in tsconfig.json and cannot go
+    // through the project service; Prettier and the line-limit check already
+    // exempt it.
+    '.pi/',
+  ]),
 
   {
     files: ['**/*.{ts,mts,mjs}'],

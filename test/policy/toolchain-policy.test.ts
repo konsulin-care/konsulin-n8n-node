@@ -118,16 +118,27 @@ describe('ESLint config', () => {
     return Array.isArray(entry) ? entry[0] : entry;
   }
 
-  it('applies strict type-checked rules to every TypeScript file', async () => {
-    expect(repoFileExists('eslint.config.mjs')).toBe(true);
-    for (const file of ['lib/x/y.ts', 'nodes/A/A.node.ts', 'test/x.test.ts', 'scripts/x.test.ts']) {
-      const rules = await rulesFor(file);
-      expect(severity(rules, '@typescript-eslint/no-explicit-any'), file).toBe(2);
-      expect(severity(rules, '@typescript-eslint/consistent-type-imports'), file).toBe(2);
-      expect(severity(rules, '@typescript-eslint/no-unsafe-assignment'), file).toBe(2);
-      expect(severity(rules, 'prefer-const'), file).toBe(2);
-    }
-  });
+  it(
+    'applies strict type-checked rules to every TypeScript file',
+    async () => {
+      expect(repoFileExists('eslint.config.mjs')).toBe(true);
+      for (const file of [
+        'lib/x/y.ts',
+        'nodes/A/A.node.ts',
+        'test/x.test.ts',
+        'scripts/x.test.ts',
+      ]) {
+        const rules = await rulesFor(file);
+        expect(severity(rules, '@typescript-eslint/no-explicit-any'), file).toBe(2);
+        expect(severity(rules, '@typescript-eslint/consistent-type-imports'), file).toBe(2);
+        expect(severity(rules, '@typescript-eslint/no-unsafe-assignment'), file).toBe(2);
+        expect(severity(rules, 'prefer-const'), file).toBe(2);
+      }
+    },
+    // The project service builds the full type-checked program on first use,
+    // which exceeds vitest's 5s default on a cold cache.
+    30_000,
+  );
 
   it('applies the n8n community (cloud) rules to shipped sources but not tests', async () => {
     expect(repoFileExists('eslint.config.mjs')).toBe(true);
@@ -142,9 +153,14 @@ describe('ESLint config', () => {
     }
   });
 
-  it('ignores build output, coverage and dependencies', async () => {
+  it('ignores build output, coverage, dependencies and local pi state', async () => {
     expect(repoFileExists('eslint.config.mjs')).toBe(true);
-    for (const file of ['dist/a.js', 'coverage/a.js', 'node_modules/a/index.js']) {
+    for (const file of [
+      'dist/a.js',
+      'coverage/a.js',
+      'node_modules/a/index.js',
+      '.pi/extensions/test.ts',
+    ]) {
       expect(await eslint.isPathIgnored(file), file).toBe(true);
     }
   });
@@ -155,7 +171,13 @@ describe('Prettier config', () => {
     expect(repoFileExists('.prettierrc.json')).toBe(true);
     expect(readRepoJson('.prettierrc.json')).toMatchObject({ singleQuote: true });
     expect(readConfigLines('.prettierignore')).toEqual(
-      expect.arrayContaining(['dist/', 'coverage/', 'package-lock.json', 'test/vectors/**']),
+      expect.arrayContaining([
+        'dist/',
+        'coverage/',
+        'package-lock.json',
+        'test/vectors/**',
+        '.pi/',
+      ]),
     );
   });
 });

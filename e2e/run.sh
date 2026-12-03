@@ -51,7 +51,7 @@ trap 'exit 130' INT TERM
 echo "e2e: image $IMAGE"
 npm pack --silent --pack-destination "$WORK" >/dev/null
 mkdir -p "$WORK/package"
-tar -xzf "$WORK"/n8n-nodes-konsulin-*.tgz -C "$WORK/package" --strip-components=1
+tar -xzf "$WORK"/konsulin-n8n-nodes-konsulin-*.tgz -C "$WORK/package" --strip-components=1
 tsc -p e2e/tsconfig.json --outDir "$WORK/build"
 node "$WORK/build/e2e/main.js" \
   --repo "$REPO_ROOT" --work "$WORK" --image "$IMAGE" --run-id "$RUN_ID"

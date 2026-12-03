@@ -9,8 +9,8 @@ import { readRepoFile } from '../helpers/repo';
 
 /** The node types an example may use (see test/policy/examples.test.ts). */
 export const NODE_TYPES = Object.freeze({
-  trigger: 'n8n-nodes-konsulin.konsulinTrigger',
-  gateway: 'n8n-nodes-konsulin.konsulinGateway',
+  trigger: '@konsulin/n8n-nodes-konsulin.konsulinTrigger',
+  gateway: '@konsulin/n8n-nodes-konsulin.konsulinGateway',
   set: 'n8n-nodes-base.set',
   noOp: 'n8n-nodes-base.noOp',
 });

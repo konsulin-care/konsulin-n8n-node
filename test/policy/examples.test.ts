@@ -13,8 +13,8 @@ const EXAMPLES = [
   'sync-reply.json',
 ];
 
-const TRIGGER = 'n8n-nodes-konsulin.konsulinTrigger';
-const GATEWAY = 'n8n-nodes-konsulin.konsulinGateway';
+const TRIGGER = '@konsulin/n8n-nodes-konsulin.konsulinTrigger';
+const GATEWAY = '@konsulin/n8n-nodes-konsulin.konsulinGateway';
 /** Our nodes plus core pass-through steps; nothing that runs code or reaches the network. */
 const ALLOWED_TYPES = [TRIGGER, GATEWAY, 'n8n-nodes-base.noOp', 'n8n-nodes-base.set'];
 /** The placeholder credential reference every example uses (no instance ids). */
@@ -22,8 +22,37 @@ const CREDENTIAL = { id: 'konsulinGatewayApiPlaceholder', name: 'Konsulin Gatewa
 const TOP_LEVEL = ['active', 'connections', 'name', 'nodes', 'settings'];
 const NODE_MEMBERS = ['credentials', 'id', 'name', 'parameters', 'position', 'type', 'typeVersion'];
 const PLACEHOLDER_PARTY = /^pty-test-[a-z]+$/;
+/** Directories holding shipped examples, shared fixtures and node tests. */
+const NODE_TYPE_TREES = [
+  { dir: 'examples', files: /\.json$/ },
+  { dir: 'test/helpers', files: /\.ts$/ },
+  { dir: 'test/workflows', files: /\.ts$/ },
+  { dir: 'nodes/KonsulinGateway', files: /\.test\.ts$/ },
+  { dir: 'nodes/KonsulinTrigger', files: /\.test\.ts$/ },
+];
+/** The old unscoped package name as a node-type prefix (never the scoped one). */
+const UNSCOPED_TYPE = /(?<!\/)n8n-nodes-konsulin\./g;
 
 type Json = Record<string, unknown>;
+
+function lineOf(text: string, offset: number): number {
+  return text.slice(0, offset).split('\n').length;
+}
+
+/** Every old-prefix node type in the examples, shared fixtures and node tests. */
+function unscopedTypeUses(): string[] {
+  return NODE_TYPE_TREES.flatMap(({ dir, files }) =>
+    readdirSync(repoPath(dir), { recursive: true, encoding: 'utf8' })
+      .filter((name) => files.test(name))
+      .map((name) => `${dir}/${name}`),
+  ).flatMap((path) => {
+    const text = readRepoFile(path);
+    return Array.from(
+      text.matchAll(UNSCOPED_TYPE),
+      (match) => `${path}:${String(lineOf(text, match.index))}`,
+    );
+  });
+}
 
 function isRecord(value: unknown): value is Json {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -45,6 +74,12 @@ function parametersOf(node: Json): Json {
   if (!isRecord(parameters)) throw new Error(`node ${String(node['name'])}: parameters`);
   return parameters;
 }
+
+describe('node type names', () => {
+  it('scopes every example, shared fixture and node test with the package name', () => {
+    expect(unscopedTypeUses()).toEqual([]);
+  });
+});
 
 describe('examples/', () => {
   it('holds exactly the four example workflows', () => {

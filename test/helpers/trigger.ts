@@ -158,7 +158,7 @@ export class TriggerHarness {
   readonly node: INode = {
     id: 'node-1',
     name: 'Konsulin Trigger',
-    type: 'n8n-nodes-konsulin.konsulinTrigger',
+    type: '@konsulin/n8n-nodes-konsulin.konsulinTrigger',
     typeVersion: 1,
     position: [0, 0],
     parameters: {},

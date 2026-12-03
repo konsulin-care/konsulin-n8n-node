@@ -1,5 +1,5 @@
 {
-  "name": "n8n-nodes-konsulin",
+  "name": "@konsulin/n8n-nodes-konsulin",
   "version": "0.1.0",
   "description": "n8n community nodes for Konsulin federation providers: verified gateway deliveries, sealed results and signed gateway requests.",
   "keywords": [
@@ -24,6 +24,9 @@
   "files": [
     "dist"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "n8n": {
     "n8nNodesApiVersion": 1,
     "strict": true,

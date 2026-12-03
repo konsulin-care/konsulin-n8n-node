@@ -52,9 +52,15 @@ describe('README.md', () => {
       'N8N_COMMUNITY_PACKAGES=',
       '"checksum"',
       'N8N_UNVERIFIED_PACKAGES_ENABLED=true',
-      'npm view n8n-nodes-konsulin@',
+      'N8N_COMMUNITY_PACKAGES=\'[{"name":"@konsulin/n8n-nodes-konsulin"',
+      'npm view @konsulin/n8n-nodes-konsulin@',
       'dist.integrity',
     ]);
+  });
+
+  it('names the scoped package in the pinned-install snippet', () => {
+    const snippet = /N8N_COMMUNITY_PACKAGES='.*'/.exec(doc('README.md'))?.[0] ?? '';
+    expect(snippet).toContain('"name":"@konsulin/n8n-nodes-konsulin"');
   });
 
   it('states the security model: asserted identity is not authorization', () => {
@@ -84,8 +90,14 @@ describe('docs/hardening.md', () => {
       'N8N_BLOCK_ENV_ACCESS_IN_NODE=true',
       'N8N_COMMUNITY_PACKAGES_MANAGED_BY_ENV=true',
       'N8N_UNVERIFIED_PACKAGES_ENABLED=true',
+      'N8N_COMMUNITY_PACKAGES=\'[{"name":"@konsulin/n8n-nodes-konsulin"',
       'N8N_COMMUNITY_PACKAGES_ALLOW_TOOL_USAGE',
     ]);
+  });
+
+  it('names the scoped package in the pinned-install snippet', () => {
+    const snippet = /N8N_COMMUNITY_PACKAGES='.*'/.exec(doc('docs/hardening.md'))?.[0] ?? '';
+    expect(snippet).toContain('"name":"@konsulin/n8n-nodes-konsulin"');
   });
 
   it('covers TLS, the single receiving process, key custody, workflow settings and the endpoint', () => {

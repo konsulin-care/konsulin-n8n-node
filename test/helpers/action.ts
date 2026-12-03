@@ -75,7 +75,7 @@ export class ActionHarness {
   readonly node: INode = {
     id: 'node-2',
     name: 'Konsulin Gateway',
-    type: 'n8n-nodes-konsulin.konsulinGateway',
+    type: '@konsulin/n8n-nodes-konsulin.konsulinGateway',
     typeVersion: 1,
     position: [0, 0],
     parameters: {},

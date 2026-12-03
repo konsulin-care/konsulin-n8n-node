@@ -23,12 +23,16 @@ describe('countLines', () => {
 });
 
 describe('isLinesExempt', () => {
-  it('exempts only the root lockfile and the mirrored vectors', () => {
+  it('exempts only the root lockfile, the mirrored vectors and root-anchored pi state', () => {
     expect(isLinesExempt('package-lock.json')).toBe(true);
     expect(isLinesExempt('test/vectors/golden/ks-party.json')).toBe(true);
+    expect(isLinesExempt('.pi/extensions/test.ts')).toBe(true);
+    expect(isLinesExempt('.pi/workflow.json')).toBe(true);
     expect(isLinesExempt('sub/package-lock.json')).toBe(false);
     expect(isLinesExempt('test/vectors-extra/a.json')).toBe(false);
     expect(isLinesExempt('docs/test/vectors/a.json')).toBe(false);
+    expect(isLinesExempt('docs/.pi/a.ts')).toBe(false);
+    expect(isLinesExempt('.pix/a.ts')).toBe(false);
   });
 });
 
@@ -69,6 +73,21 @@ describe('lines check program', () => {
 
       expect(result.status, result.stdout + result.stderr).toBe(0);
       expect(result.stdout).toContain('lines: checked 3 file(s)');
+    },
+    SLOW,
+  );
+
+  it(
+    'exempts the generated pi test tool no matter how long it grows',
+    () => {
+      repo.write('src/ok.ts', linesOf(10));
+      repo.write('.pi/extensions/test.ts', linesOf(400));
+      repo.commitAll('fixture');
+
+      const result = runCheck(['lines', '--scope', 'all'], repo.root);
+
+      expect(result.status, result.stdout + result.stderr).toBe(0);
+      expect(result.stderr).not.toContain('.pi/extensions/test.ts');
     },
     SLOW,
   );

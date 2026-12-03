@@ -1,6 +1,7 @@
 /**
  * `qc --lines`: every tracked text file stays within MAX_LINES lines. Only the
- * lockfile and the mirrored vectors under test/vectors/ are exempt.
+ * lockfile, the mirrored vectors under test/vectors/ and local pi state are
+ * exempt.
  */
 import { parseScopeArgs, reportErrors } from './io.mts';
 import type { CheckIo } from './io.mts';
@@ -26,9 +27,16 @@ export function countLines(content: Buffer): number {
   return last === undefined || last === 0x0a ? lines : lines + 1;
 }
 
+/** Local pi orchestrator state: the generated test tool it rewrites and commits, the workflow config, the KB outbox. */
+const PI_STATE_PREFIX = '.pi/';
+
 /** True for the paths the limit does not apply to. */
 export function isLinesExempt(path: string): boolean {
-  return path === 'package-lock.json' || path.startsWith('test/vectors/');
+  return (
+    path === 'package-lock.json' ||
+    path.startsWith('test/vectors/') ||
+    path.startsWith(PI_STATE_PREFIX)
+  );
 }
 
 /** Returns the text files over the limit, in input order; binary and exempt files are skipped. */

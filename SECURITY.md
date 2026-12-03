@@ -1,6 +1,6 @@
 # Security policy
 
-`n8n-nodes-konsulin` verifies, decrypts and signs the traffic between a
+`@konsulin/n8n-nodes-konsulin` verifies, decrypts and signs the traffic between a
 self-hosted n8n and a Konsulin gateway. A flaw here can let a forged delivery
 start a workflow or expose a sealed payload, so reports are handled as urgent.
 
