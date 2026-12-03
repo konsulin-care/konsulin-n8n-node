@@ -47,7 +47,7 @@
     "@types/node": "24.19.4",
     "@vitest/coverage-v8": "5.1.2",
     "eslint": "9.29.0",
-    "n8n-workflow": "2.49.6",
+    "n8n-workflow": "3.4.1",
     "prettier": "3.10.1",
     "typescript": "6.0.3",
     "typescript-eslint": "8.70.0",
