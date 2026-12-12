@@ -4,6 +4,7 @@ import type { ICredentialTestFunctions } from 'n8n-workflow';
 import { describe, expect, it } from 'vitest';
 
 import { GatewayError } from '../../lib/gateway/errors';
+import { exportPublicJwk } from '../../lib/keys/jwk';
 import type { Transport } from '../../lib/gateway/transport';
 import { credentialDataOf, uniqueOrigin } from '../../test/helpers/credential';
 import { mockLegacyRequestHelpers } from '../../test/helpers/n8n-http';
@@ -55,6 +56,21 @@ describe('checkGatewayCredential: success', () => {
     const custom = setup(createTestParty('pty-test-provider', { kid: 'kid-custom' }));
     expect(await run(custom, { ...custom.data, kid: 'kid-custom' })).toEqual(OK);
   });
+
+  it.each([['EdDSA'], ['ES256']] as const)(
+    'passes for a %s party whose encryption key shares the signing kid (enrollment contract)',
+    async (alg) => {
+      const party = createTestParty('pty-test-provider', { alg });
+      const context = setup(party);
+      if (party.encPublicKey === undefined) throw new Error('test party has no encryption key');
+      const sig = { ...exportPublicJwk(party.signingPublicKey), kid: party.kid, alg, use: 'sig' };
+      const enc = { ...exportPublicJwk(party.encPublicKey), kid: party.kid, use: 'enc' };
+      context.mock.inject({ path: '/v1/parties/pty-test-provider/jwks' }, [
+        { status: 200, body: { keys: [sig, enc] } },
+      ]);
+      expect(await run(context)).toEqual(OK);
+    },
+  );
 });
 
 describe('checkGatewayCredential: refusals', () => {
@@ -74,6 +90,21 @@ describe('checkGatewayCredential: refusals', () => {
   it('reports a signing kid that is not published', async () => {
     const context = setup();
     expect(await run(context, { ...context.data, kid: 'kid-other' })).toEqual(
+      failure("The party JWKS does not publish the credential's signing key ID"),
+    );
+  });
+
+  it('reports two signing keys under our kid, even beside an encryption key with that kid', async () => {
+    const party = createTestParty('pty-test-provider');
+    const context = setup(party);
+    if (party.encPublicKey === undefined) throw new Error('test party has no encryption key');
+    const sig = { ...exportPublicJwk(party.signingPublicKey), kid: party.kid, use: 'sig' };
+    const twin = { ...exportPublicJwk(generateKeyPairSync('ed25519').publicKey), kid: party.kid };
+    const enc = { ...exportPublicJwk(party.encPublicKey), kid: party.kid, use: 'enc' };
+    context.mock.inject({ path: '/v1/parties/pty-test-provider/jwks' }, [
+      { status: 200, body: { keys: [sig, twin, enc] } },
+    ]);
+    expect(await run(context)).toEqual(
       failure("The party JWKS does not publish the credential's signing key ID"),
     );
   });
