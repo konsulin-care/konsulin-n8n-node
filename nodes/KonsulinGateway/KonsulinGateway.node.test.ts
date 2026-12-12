@@ -79,12 +79,13 @@ describe('Konsulin Gateway description', () => {
 });
 
 describe('Konsulin Gateway operations', () => {
-  it('offers Respond, Seal Result, Send Result and Signed Request, each with an action', () => {
+  it('offers Respond, Seal Result, Send Result, Signed Request and Create Listing', () => {
     expect(optionValues('operation')).toEqual([
       'respond',
       'sealResult',
       'sendResult',
       'signedRequest',
+      'createListing',
     ]);
     for (const option of options('operation')) {
       expect(option.action, String(option.value)).toMatch(/\S/);
@@ -159,6 +160,37 @@ describe('Konsulin Gateway operations', () => {
       operation: ['signedRequest'],
       method: WRITE_METHODS,
     });
+  });
+
+  it('takes the listing fields on Create Listing, with the gateway defaults', () => {
+    expect(property('listingName')).toMatchObject({ type: 'string', required: true, default: '' });
+    expect(property('listingDescription')).toMatchObject({ type: 'string', default: '' });
+    expect(property('endpointUrl')).toMatchObject({ type: 'string', required: true, default: '' });
+    expect(property('price')).toMatchObject({
+      type: 'number',
+      required: true,
+      default: 0,
+      typeOptions: { minValue: 0, numberPrecision: 0 },
+    });
+    expect(optionValues('invocation')).toEqual(['commodity', 'webhook']);
+    expect(property('invocation').default).toBe('commodity');
+    expect(optionValues('priceScope')).toEqual(['party', 'user']);
+    expect(property('priceScope').default).toBe('party');
+    expect(optionValues('metering')).toEqual(['gateway', 'provider']);
+    expect(property('metering').default).toBe('gateway');
+    expect(property('listingIdempotencyKey')).toMatchObject({ type: 'string', default: '' });
+    for (const name of [
+      'listingName',
+      'listingDescription',
+      'endpointUrl',
+      'price',
+      'invocation',
+      'priceScope',
+      'metering',
+      'listingIdempotencyKey',
+    ]) {
+      expect(shownFor(name), name).toEqual({ operation: ['createListing'] });
+    }
   });
 
   it('gives every parameter a unique name', () => {

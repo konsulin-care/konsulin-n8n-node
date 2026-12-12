@@ -14,7 +14,7 @@ import { runGatewayNode } from './execute';
  * Konsulin Gateway: the provider's outbound side. It answers invocations
  * the Konsulin Trigger accepted, through their opaque reply handle (Seal
  * Result, Send Result, Respond), and sends party-signed requests to the
- * gateway of the credential (Signed Request).
+ * gateway of the credential (Signed Request, Create Listing).
  */
 export class KonsulinGateway implements INodeType {
   description: INodeTypeDescription = {

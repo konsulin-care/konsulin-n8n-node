@@ -9,7 +9,7 @@ import {
   GatewayUnavailableError,
   PaymentRequiredError,
 } from '../../lib/gateway/errors';
-import { ActionError, errorItemJson, toNodeError } from './errors';
+import { ActionError, ListingRefusedError, errorItemJson, toNodeError } from './errors';
 
 const NODE: INode = {
   id: 'node-2',
@@ -21,6 +21,32 @@ const NODE: INode = {
 };
 
 describe('toNodeError: gateway answers', () => {
+  it.each([
+    [400, 'GW-REQ-001', 'The gateway refused the listing as invalid'],
+    [
+      401,
+      'GW-AUTH-001',
+      "The gateway refused the party token; check the credential's signing key and Key ID",
+    ],
+    [
+      409,
+      'GW-PAY-008',
+      "A listing with this name already exists among this party's active listings",
+    ],
+    [409, undefined, 'The gateway refused the listing with a conflict'],
+  ])('maps a listing refusal %i %s to its own sentence', (status, code, message) => {
+    const error = toNodeError(NODE, new ListingRefusedError(status, code), 1);
+    expect(error).toBeInstanceOf(NodeApiError);
+    expect(error.message).toBe(message);
+    expect((error as NodeApiError).httpCode).toBe(String(status));
+    expect(errorItemJson(error)).toEqual({
+      error: message,
+      reason: 'gateway.request',
+      status,
+      ...(code === undefined ? {} : { gatewayCode: code }),
+    });
+  });
+
   it('maps a terminal refusal to a NodeApiError carrying the status and gateway code', () => {
     const error = toNodeError(NODE, new GatewayRequestError(404, 'GW-PARTY-001'), 3);
     expect(error).toBeInstanceOf(NodeApiError);

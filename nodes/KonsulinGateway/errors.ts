@@ -35,7 +35,15 @@ export type ActionErrorCode =
   | 'request.method'
   | 'request.query'
   | 'request.body'
-  | 'respond.status';
+  | 'respond.status'
+  | 'listing.name'
+  | 'listing.description'
+  | 'listing.endpoint_url'
+  | 'listing.price'
+  | 'listing.invocation'
+  | 'listing.price_scope'
+  | 'listing.metering'
+  | 'listing.response';
 
 const ACTION_MESSAGES: Readonly<Record<ActionErrorCode, string>> = {
   'action.operation': 'The operation is not supported',
@@ -57,6 +65,16 @@ const ACTION_MESSAGES: Readonly<Record<ActionErrorCode, string>> = {
   'request.query': 'Query parameters need a name and a text value',
   'request.body': 'JSON Body must be valid JSON',
   'respond.status': 'Status must be 200, 402, 429 or 503',
+  'listing.name': 'Name must not be empty',
+  'listing.description': 'Description must be text',
+  'listing.endpoint_url':
+    'Endpoint URL must be an absolute https URL without user info or fragment',
+  'listing.price':
+    'Price must be a whole number of at least 0 in minor units, without a currency symbol',
+  'listing.invocation': 'Invocation must be commodity or webhook',
+  'listing.price_scope': 'Price Scope must be party or user',
+  'listing.metering': 'Metering must be gateway or provider',
+  'listing.response': 'The gateway answer holds no listing_id and state',
 };
 
 /** A refusal of the node itself, with a reason code and a constant message. */
@@ -67,6 +85,25 @@ export class ActionError extends KonsulinError {
   constructor(code: ActionErrorCode) {
     super(code, ACTION_MESSAGES[code]);
   }
+}
+
+/**
+ * The gateway refused a Create Listing request with 400, 401 or 409. Like
+ * its parent it carries the status and gateway code only; the node gives
+ * it a constant sentence per status (and per code for a duplicate name).
+ */
+export class ListingRefusedError extends GatewayRequestError {}
+
+/** The sentence for a refused listing. */
+function listingMessage(error: ListingRefusedError): string {
+  if (error.status === 400) return 'The gateway refused the listing as invalid';
+  if (error.status === 401) {
+    return "The gateway refused the party token; check the credential's signing key and Key ID";
+  }
+  if (error.gatewayCode === 'GW-PAY-008') {
+    return "A listing with this name already exists among this party's active listings";
+  }
+  return 'The gateway refused the listing with a conflict';
 }
 
 /** Sentences for lib reason codes that workflow builders meet most. */
@@ -151,7 +188,10 @@ export function toNodeError(node: INode, error: unknown, itemIndex: number): Nod
   }
   if (error instanceof GatewayRequestError) {
     const facts = answerFacts(error.code, error.status, error.gatewayCode);
-    const message = `The gateway refused the request with status ${String(error.status)}`;
+    const message =
+      error instanceof ListingRefusedError
+        ? listingMessage(error)
+        : `The gateway refused the request with status ${String(error.status)}`;
     return apiError(node, message, facts, itemIndex);
   }
   if (error instanceof GatewayUnavailableError) {
