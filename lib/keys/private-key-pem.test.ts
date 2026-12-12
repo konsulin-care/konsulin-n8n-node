@@ -22,8 +22,9 @@ function pem(der: Uint8Array, label = PKCS8, eol = '\n', width = 64): string {
 }
 
 const pkcs8 = (key: KeyObject): Buffer => key.export({ format: 'der', type: 'pkcs8' });
-const ed25519 = (): ReturnType<typeof generateKeyPairSync> => generateKeyPairSync('ed25519');
-const p256 = (): ReturnType<typeof generateKeyPairSync> =>
+const ed25519 = (): { publicKey: KeyObject; privateKey: KeyObject } =>
+  generateKeyPairSync('ed25519');
+const p256 = (): { publicKey: KeyObject; privateKey: KeyObject } =>
   generateKeyPairSync('ec', { namedCurve: 'P-256' });
 
 const P256_NO_PUBLIC_PREFIX = Buffer.from(
@@ -42,7 +43,7 @@ describe('parsePrivateKey: PKCS#8 PEM', () => {
     ['P-256', () => generateKeyPairSync('ec', { namedCurve: 'P-256' })],
   ] as const)('parses an unencrypted %s key', (curve, generate) => {
     const { privateKey, publicKey } = generate();
-    const text = privateKey.export({ format: 'pem', type: 'pkcs8' }).toString();
+    const text = privateKey.export({ format: 'pem', type: 'pkcs8' });
     const parsed = parsePrivateKey(text, curve);
     expect(parsed.curve).toBe(curve);
     expect(parsed.publicJwk).toEqual(exportPublicJwk(publicKey));
@@ -82,7 +83,7 @@ describe('parsePrivateKey: PKCS#8 PEM', () => {
 
   it('rejects other PEM labels: SEC1, encrypted PKCS#8 and public keys', () => {
     const { privateKey, publicKey } = p256();
-    const sec1 = privateKey.export({ format: 'pem', type: 'sec1' }).toString();
+    const sec1 = privateKey.export({ format: 'pem', type: 'sec1' });
     expect(code(sec1, 'P-256')).toBe('keys.format');
     const encrypted = privateKey.export({
       format: 'pem',
@@ -90,8 +91,8 @@ describe('parsePrivateKey: PKCS#8 PEM', () => {
       cipher: 'aes-256-cbc',
       passphrase: 'vector-only',
     });
-    expect(code(encrypted.toString(), 'P-256')).toBe('keys.format');
-    const spki = publicKey.export({ format: 'pem', type: 'spki' }).toString();
+    expect(code(encrypted, 'P-256')).toBe('keys.format');
+    const spki = publicKey.export({ format: 'pem', type: 'spki' });
     expect(code(spki, 'P-256')).toBe('keys.format');
     expect(code(pem(pkcs8(privateKey), `RSA ${PKCS8}`), 'P-256')).toBe('keys.format');
   });
@@ -156,7 +157,7 @@ describe('parsePrivateKey: PKCS#8 PEM', () => {
     // Node 24 fails a JWK export of such a key and leaves an OpenSSL error
     // queued that broke the next, unrelated key load.
     const invalid = pem(Buffer.concat([P256_NO_PUBLIC_PREFIX, Buffer.alloc(32)]));
-    const valid = p256().privateKey.export({ format: 'pem', type: 'pkcs8' }).toString();
+    const valid = p256().privateKey.export({ format: 'pem', type: 'pkcs8' });
     for (let round = 0; round < 3; round += 1) {
       expect(code(invalid, 'P-256')).toBe('keys.invalid');
       expect(parsePrivateKey(valid, 'P-256').curve).toBe('P-256');

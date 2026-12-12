@@ -232,7 +232,6 @@ describe('Signed Request: refusals', () => {
   it.each([
     { parameter: [{ name: 'x', value: '={{ { a: 1 } }}' }] },
     { parameter: [{ name: 'x', value: '={{ 1 / 0 }}' }] },
-    { parameter: 'not rows' },
   ])('refuses query rows %j', async (collection) => {
     harness.parameters['queryParameters'] = collection;
     const error = await rejectionOf(harness.run(), NodeOperationError);

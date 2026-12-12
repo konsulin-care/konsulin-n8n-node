@@ -20,6 +20,12 @@ const NODE: INode = {
   parameters: {},
 };
 
+/** Narrows a mapped error to the NodeApiError it must be, failing otherwise. */
+function apiError(error: unknown): NodeApiError {
+  if (!(error instanceof NodeApiError)) throw new Error('expected a NodeApiError');
+  return error;
+}
+
 describe('toNodeError: gateway answers', () => {
   it.each([
     [400, 'GW-REQ-001', 'The gateway refused the listing as invalid'],
@@ -38,7 +44,7 @@ describe('toNodeError: gateway answers', () => {
     const error = toNodeError(NODE, new ListingRefusedError(status, code), 1);
     expect(error).toBeInstanceOf(NodeApiError);
     expect(error.message).toBe(message);
-    expect((error as NodeApiError).httpCode).toBe(String(status));
+    expect(apiError(error).httpCode).toBe(String(status));
     expect(errorItemJson(error)).toEqual({
       error: message,
       reason: 'gateway.request',
@@ -51,7 +57,7 @@ describe('toNodeError: gateway answers', () => {
     const error = toNodeError(NODE, new GatewayRequestError(404, 'GW-PARTY-001'), 3);
     expect(error).toBeInstanceOf(NodeApiError);
     expect(error.message).toBe('The gateway refused the request with status 404');
-    expect((error as NodeApiError).httpCode).toBe('404');
+    expect(apiError(error).httpCode).toBe('404');
     expect(error.description).toBe('Reason: gateway.request; gateway code GW-PARTY-001');
     expect(error.context['itemIndex']).toBe(3);
     expect(errorItemJson(error)).toEqual({
@@ -66,7 +72,7 @@ describe('toNodeError: gateway answers', () => {
     const error = toNodeError(NODE, new PaymentRequiredError(undefined), 0);
     expect(error).toBeInstanceOf(NodeApiError);
     expect(error.message).toBe('The gateway answered 402 Payment Required');
-    expect((error as NodeApiError).httpCode).toBe('402');
+    expect(apiError(error).httpCode).toBe('402');
     expect(error.description).toBe('Reason: gateway.payment_required');
     expect(errorItemJson(error)).toEqual({
       error: 'The gateway answered 402 Payment Required',
@@ -80,13 +86,13 @@ describe('toNodeError: gateway answers', () => {
     expect(error.message).toBe(
       'The gateway gave no final answer after 3 attempts; the outcome is unknown',
     );
-    expect((error as NodeApiError).httpCode).toBe('503');
+    expect(apiError(error).httpCode).toBe('503');
     expect(errorItemJson(error)).toMatchObject({ reason: 'gateway.outcome_unknown', status: 503 });
   });
 
   it('leaves out the status when the last attempt failed in transit', () => {
     const error = toNodeError(NODE, new GatewayUnavailableError(3, undefined), 0);
-    expect((error as NodeApiError).httpCode).toBeNull();
+    expect(apiError(error).httpCode).toBeNull();
     expect(errorItemJson(error)).toEqual({
       error: 'The gateway gave no final answer after 3 attempts; the outcome is unknown',
       reason: 'gateway.outcome_unknown',
