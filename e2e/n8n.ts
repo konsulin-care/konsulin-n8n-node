@@ -4,7 +4,8 @@
  * loader finds community packages (~/.n8n/nodes/node_modules), the test
  * CA trusted through NODE_EXTRA_CA_CERTS, execution saving off, env access
  * blocked in nodes. Credentials and workflows are imported, and the
- * workflows published (activated), by the n8n CLI before start.
+ * workflows published (activated), by the n8n CLI before start (after a
+ * first start that creates n8n 3.x's data encryption key; see prepare).
  */
 import { randomBytes } from 'node:crypto';
 import { request } from 'node:http';
@@ -102,6 +103,13 @@ export class N8nInstance {
    * publishes (activates) each of `workflowIds`: a single main instance
    * activates imported workflows only through `publish:workflow`, which
    * needs their credentials to exist.
+   *
+   * n8n 3.x encrypts credentials with a data encryption key that the
+   * server creates in its database on first start (key rotation is on by
+   * default; N8N_ENCRYPTION_KEY only protects that key). The CLI does not
+   * create it, so on a fresh volume import:credentials fails with "No
+   * active encryption key found": n8n is started once, inside the same
+   * one-off container, until ready, then stopped before the imports.
    */
   prepare(workflowIds: readonly string[]): void {
     const { runId, image } = this.#options;
@@ -111,6 +119,20 @@ export class N8nInstance {
     this.#script(
       [
         'set -e',
+        'n8n start >/tmp/bootstrap.log 2>&1 &',
+        'pid=$!',
+        'tries=0',
+        'until wget -q -O /dev/null http://127.0.0.1:5678/healthz/readiness; do',
+        '  if ! kill -0 "$pid" 2>/dev/null || [ "$tries" -ge 180 ]; then',
+        '    echo "n8n did not become ready on first start; its last log lines:" >&2',
+        '    tail -n 25 /tmp/bootstrap.log >&2',
+        '    exit 1',
+        '  fi',
+        '  tries=$((tries + 1))',
+        '  sleep 1',
+        'done',
+        'kill "$pid"',
+        'wait "$pid" || true',
         'n8n import:credentials --input=/e2e/files/credentials.json',
         'n8n import:workflow --separate --input=/e2e/files/workflows',
         'for id in "$@"; do n8n publish:workflow --id="$id"; done',
