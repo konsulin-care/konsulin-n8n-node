@@ -15,6 +15,7 @@ import { CREDENTIAL_NAME, parseGatewayCredential } from '../shared/credential-co
 import type { GatewayCredential } from '../shared/credential-config';
 import { httpRequestTransport } from '../shared/transport';
 import { ActionError, errorItemJson, toNodeError } from './errors';
+import { createListingOperation } from './operations/create-listing';
 import { respond } from './operations/respond';
 import { sealResult } from './operations/seal-result';
 import { sendResult } from './operations/send-result';
@@ -68,6 +69,7 @@ const OPERATIONS: ReadonlyMap<unknown, Operation> = new Map([
   ['sealResult', sealResult],
   ['sendResult', sendResult],
   ['signedRequest', signedRequestOperation],
+  ['createListing', createListingOperation],
 ]);
 
 const DEFAULT_DEPS: GatewayNodeDeps = { now: () => Date.now(), sleep };

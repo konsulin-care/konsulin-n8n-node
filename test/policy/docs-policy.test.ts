@@ -160,6 +160,23 @@ describe('docs/usage.md', () => {
   });
 });
 
+describe('docs/usage.md: Create Listing', () => {
+  it('documents the parameters, permanence, idempotency and refusals', () => {
+    expectPhrases('docs/usage.md', [
+      'Create Listing',
+      'POST /v1/listings',
+      'Endpoint URL',
+      'Price Scope',
+      'Metering',
+      'Invocation',
+      'minor units',
+      'cannot be deleted',
+      'GW-PAY-008',
+      'listing_id',
+    ]);
+  });
+});
+
 describe('docs/upstream-proposals.md', () => {
   it('drafts every contract contradiction and the proposals', () => {
     const text = doc('docs/upstream-proposals.md');

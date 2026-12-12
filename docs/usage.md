@@ -88,7 +88,7 @@ or `{"status":"error"}`). Logs carry a reason code (such as `token.body_hash`,
 
 ## Konsulin Gateway
 
-Every operation but Signed Request takes the item's **Reply Handle** (default
+Every operation but Signed Request and Create Listing takes the item's **Reply Handle** (default
 `{{ $json.konsulin.reply }}`; after nodes that replace the item, use
 `{{ $('Konsulin Trigger').item.json.konsulin.reply }}`). A handle another
 credential sealed, or one that was altered, is refused (`reply.invalid`).
@@ -146,6 +146,37 @@ and other 4xx are final. Redirects are never followed, responses are capped at
 request. Make a fixed key a per-item expression (for example
 `{{ 'order-' + $json.orderId }}`): one key reused for different bodies is
 refused by the gateway. Outputs `{ status, body, idempotencyKey }`.
+
+### Create Listing
+
+Creates a listing for your party (`POST /v1/listings`) through the same path
+as Signed Request: a fresh `ks-party+jwt` per attempt, the same retries, pins
+and limits. **A listing cannot be deleted**, so every value is checked before
+anything is sent.
+
+| Parameter       | Meaning                                                                                                                                                                                                                                                                      |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name            | Required, not empty. Unique among your party's active listings.                                                                                                                                                                                                              |
+| Description     | Optional; empty sends none.                                                                                                                                                                                                                                                  |
+| Endpoint URL    | Required: where buyers communicate with you after authorization. An absolute `https` URL (path and query allowed), no user info, no fragment, at most 2048 characters.                                                                                                       |
+| Price           | Required: a whole number of at least 0 in minor units of the currency. `0` is a free listing: purchases complete without a payment provider. From an expression, digits only (no decimals, signs, exponents or currency symbols).                                            |
+| Invocation      | `commodity` (default): direct channel only. `webhook`: invoked through the gateway's webhooks.                                                                                                                                                                               |
+| Price Scope     | `party` (default), or `user`: priced per user, so each payment must name a customer reference.                                                                                                                                                                               |
+| Metering        | `gateway` (default): the gateway keeps entitlement, and a paid purchase grants lifetime access. `provider`: quota and expiry are left to your endpoint.                                                                                                                      |
+| Idempotency Key | 8 to 128 of `A-Z a-z 0-9 . _ : -`, the same on every retry; empty means a fresh key per item. A fixed per-item key (for example `{{ 'listing-' + $json.sku }}`) is sent again when the workflow reruns; the published contract does not say how long the gateway keeps keys. |
+
+Invocation, Price Scope and Metering are always sent, with the gateway's
+defaults unless changed. Outputs `{ listing_id, state }` (`state` is `active`).
+
+| Answer           | Error                                                                               |
+| ---------------- | ----------------------------------------------------------------------------------- |
+| 400              | The gateway refused the listing as invalid.                                         |
+| 401              | The gateway refused the party token: check the credential's signing key and Key ID. |
+| 409 `GW-PAY-008` | A listing with this name already exists among your party's active listings.         |
+| other 409        | The gateway refused the listing with a conflict.                                    |
+
+Each carries the HTTP status and the gateway code; other answers are reported
+as for Signed Request.
 
 ### Errors
 

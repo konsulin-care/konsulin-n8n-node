@@ -14,8 +14,8 @@ gateway requests out.
   item with the payload, gateway-asserted metadata and an opaque reply handle.
 - **Konsulin Gateway**: answers an invocation with a status (Respond), seals a
   result for the caller (Seal Result), sends it in the HTTP response or through
-  the gateway (Send Result), and sends party-signed gateway requests (Signed
-  Request).
+  the gateway (Send Result), sends party-signed gateway requests (Signed
+  Request) and creates listings (Create Listing).
 - **Konsulin Gateway API** credential: gateway origin, party id, signing key,
   encryption key and optional TLS pins. Generic HTTP nodes cannot use it.
 
@@ -108,7 +108,8 @@ store decrypted data in executions.
 Gateway node to be marked usable as a tool, but n8n only offers community nodes
 to AI agents when `N8N_COMMUNITY_PACKAGES_ALLOW_TOOL_USAGE` is enabled. Leave it
 off for this package and never connect the node to an AI agent: Signed Request
-would then send requests signed as your party on the agent's choice.
+would then send requests signed as your party on the agent's choice, and Create
+Listing would create listings that cannot be deleted.
 
 Report vulnerabilities privately: see [SECURITY.md](SECURITY.md).
 

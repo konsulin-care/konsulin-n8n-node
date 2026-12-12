@@ -5,6 +5,8 @@
  */
 import type { INodeProperties } from 'n8n-workflow';
 
+import { listingProperties } from './listing-properties';
+
 /** The operations that answer one verified invocation through its reply handle. */
 const REPLY_OPERATIONS = ['respond', 'sealResult', 'sendResult'];
 const RESULT_OPERATIONS = ['sealResult', 'sendResult'];
@@ -47,6 +49,12 @@ const operation: INodeProperties = {
       value: 'signedRequest',
       action: 'Send a signed gateway request',
       description: 'Call a gateway API path as this party',
+    },
+    {
+      name: 'Create Listing',
+      value: 'createListing',
+      action: 'Create a gateway listing',
+      description: 'Create a listing for this party; listings cannot be deleted',
     },
   ],
   default: 'sendResult',
@@ -201,4 +209,5 @@ export const gatewayProperties: INodeProperties[] = [
   operation,
   ...replyProperties,
   ...requestProperties,
+  ...listingProperties,
 ];
