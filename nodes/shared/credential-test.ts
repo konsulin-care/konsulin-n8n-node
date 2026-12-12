@@ -93,7 +93,10 @@ function sameKey(a: PublicJwk, b: PublicJwk): boolean {
 
 /** Our party JWKS must publish our signing key under our kid and our encryption key. */
 function checkPartyKeys(jwks: Jwks, config: GatewayCredential): CheckFailure | undefined {
-  const signing = jwks.keys.filter((key) => key.kid === config.kid);
+  // The enrollment contract publishes the X25519 encryption key under the
+  // same kid as the signing key, so encryption keys are left out here
+  // (parsing requires every X25519 key to carry `use` enc).
+  const signing = jwks.keys.filter((key) => key.use !== 'enc' && key.kid === config.kid);
   const [published] = signing;
   if (signing.length !== 1 || published === undefined) {
     return new CheckFailure("The party JWKS does not publish the credential's signing key ID");
