@@ -10,8 +10,8 @@ provider in the Konsulin federation. It implements only the published wire
 contract (gateway API docs, `gateway-sdk-go` v0.1.1). Zero runtime
 dependencies: `node:crypto` only. Supported: n8n >= 2.21 (Node >= 22.16);
 developed and tested on n8n 2.49.x / Node 24. Out of v1: release workflow,
-listing management, discovery, shared replay store, pinned peer keys,
-in-wrapper sender attestation, `use:enc` key rotation.
+listing management beyond Create Listing, discovery, shared replay store,
+pinned peer keys, in-wrapper sender attestation, `use:enc` key rotation.
 
 ## Artifacts
 
@@ -31,7 +31,10 @@ in-wrapper sender attestation, `use:enc` key rotation.
   redirects off, pin enforced), `Seal Result`, `Send Result` (sync: raw JWE,
   `application/jose`, deadline received + 13 s; async: seal once, one
   Idempotency-Key, identical bytes, up to 3 attempts), `Respond` (status-only
-  reply).
+  reply), `Create Listing` (`POST /v1/listings` through the Signed Request
+  path; every value validated before sending, since listings cannot be
+  deleted; 400, 401 and 409 reported with constant sentences and the gateway
+  code). Added 2026-12 with maintainer approval.
 
 ## Rulings
 
