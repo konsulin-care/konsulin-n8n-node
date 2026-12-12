@@ -139,6 +139,21 @@ describe('renovate.json', () => {
     }
   });
 
+  it('holds eslint at the exact peer of the n8n community-nodes plugin', () => {
+    const rule = packageRules().find((entry) =>
+      strings(entry['matchPackageNames']).includes('eslint'),
+    );
+    expect(strings(rule?.['matchPackageNames']).sort()).toEqual(['@eslint/js', 'eslint']);
+    expect(rule?.['enabled']).toBe(false);
+    const lock = readRepoJson('package-lock.json');
+    const packages = asRecord(lock['packages'], 'packages');
+    const plugin = asRecord(packages['node_modules/@n8n/eslint-plugin-community-nodes'], 'plugin');
+    const peer = asRecord(plugin['peerDependencies'], 'peerDependencies')['eslint'];
+    const devDependencies = asRecord(readRepoJson('package.json')['devDependencies'], 'dev');
+    expect(devDependencies['eslint']).toBe(peer);
+    expect(devDependencies['@eslint/js']).toBe(peer);
+  });
+
   it('tracks the annotated Node LTS leg of the workflow but not the engines floor', () => {
     const manager = regexManagerFor(PR_CHECK);
 

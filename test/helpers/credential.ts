@@ -14,7 +14,7 @@ export const CREDENTIAL_TYPE = 'konsulinGatewayApi';
 /** PKCS#8 PEM text of a private key (built at run time). */
 export function pemOf(key: KeyObject | undefined): string {
   if (key === undefined) throw new Error('the test party has no such key');
-  return key.export({ format: 'pem', type: 'pkcs8' }).toString();
+  return key.export({ format: 'pem', type: 'pkcs8' });
 }
 
 /**

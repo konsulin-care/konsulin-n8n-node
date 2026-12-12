@@ -67,7 +67,7 @@ export function createParties(): Parties {
 function pem(party: TestParty, which: 'signing' | 'enc'): string {
   const key = which === 'signing' ? party.signingPrivateKey : party.encPrivateKey;
   if (key === undefined) throw new Error(`${party.partyId} has no ${which} key`);
-  return key.export({ format: 'pem', type: 'pkcs8' }).toString();
+  return key.export({ format: 'pem', type: 'pkcs8' });
 }
 
 /**

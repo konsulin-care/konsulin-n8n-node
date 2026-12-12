@@ -1,5 +1,6 @@
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
-import type { JsonWebKey } from 'node:crypto';
+import type { webcrypto } from 'node:crypto';
+type JsonWebKey = webcrypto.JsonWebKey;
 import { describe, expect, it } from 'vitest';
 
 import { CheckError } from './io.mts';

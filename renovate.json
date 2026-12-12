@@ -45,6 +45,11 @@
       "pinDigests": true
     },
     {
+      "description": "eslint and @eslint/js stay at the exact eslint version @n8n/eslint-plugin-community-nodes declares as its peer (9.29.0 through 1.6.1); revisit when the plugin relaxes that peer",
+      "matchPackageNames": ["eslint", "@eslint/js"],
+      "enabled": false
+    },
+    {
       "description": "n8n-workflow stays a '*' peer: n8n provides it at runtime",
       "matchDepTypes": ["peerDependencies"],
       "enabled": false

@@ -45,13 +45,23 @@ function compilerOptions(file: string): Record<string, unknown> {
 describe('.mise.toml', () => {
   it('pins the toolchain to exact versions', () => {
     expect(repoFileExists('.mise.toml')).toBe(true);
+    // Versions move with Renovate; the tool set and exact pinning do not.
+    const tools = Object.fromEntries(
+      parseSimpleToml(readRepoFile('.mise.toml')).get('tools') ?? [],
+    );
+    expect(Object.keys(tools).sort()).toEqual(['actionlint', 'gitleaks', 'lefthook', 'node']);
+    for (const [tool, version] of Object.entries(tools)) {
+      expect(version, tool).toMatch(/^\d+\.\d+\.\d+$/);
+    }
+  });
+
+  it('pins a node at or above the engines floor', () => {
     const tools = parseSimpleToml(readRepoFile('.mise.toml')).get('tools');
-    expect(Object.fromEntries(tools ?? [])).toEqual({
-      node: '24.22.3',
-      lefthook: '2.2.4',
-      gitleaks: '8.30.1',
-      actionlint: '1.7.12',
-    });
+    const engines = readRepoJson('package.json')['engines'] as Record<string, string>;
+    const floor = Number(/^>=(\d+)/.exec(engines['node'] ?? '')?.[1]);
+    const pinned = Number(String(tools?.get('node')).split('.')[0]);
+    expect(Number.isInteger(floor)).toBe(true);
+    expect(pinned).toBeGreaterThanOrEqual(floor);
   });
 
   it('defines the qc, deps and hooks tasks', () => {

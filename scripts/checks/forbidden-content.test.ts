@@ -1,5 +1,6 @@
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
-import type { JsonWebKey } from 'node:crypto';
+import type { webcrypto } from 'node:crypto';
+type JsonWebKey = webcrypto.JsonWebKey;
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { createTempRepo, runCheck } from '../../test/helpers/temp-repo';
@@ -9,8 +10,7 @@ const SLOW = 60_000;
 const S = 'https';
 
 function privatePem(): string {
-  const pem = generateKeyPairSync('ed25519').privateKey.export({ format: 'pem', type: 'pkcs8' });
-  return typeof pem === 'string' ? pem : pem.toString('utf8');
+  return generateKeyPairSync('ed25519').privateKey.export({ format: 'pem', type: 'pkcs8' });
 }
 
 /** A private X25519 JWK with members in a fixed order (Node 22.16 exports another). */

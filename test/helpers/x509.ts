@@ -124,7 +124,7 @@ export function createTestCertificate(options: TestCertificateOptions = {}): Tes
   return {
     der,
     certPem: [`-----BEGIN ${label}-----`, ...lines, `-----END ${label}-----`, ''].join('\n'),
-    keyPem: privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(),
+    keyPem: privateKey.export({ type: 'pkcs8', format: 'pem' }),
     publicKey,
     spkiPin: `sha256/${createHash('sha256').update(spki).digest('base64')}`,
   };

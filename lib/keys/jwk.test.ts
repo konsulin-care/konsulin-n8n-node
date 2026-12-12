@@ -5,7 +5,8 @@ import {
   generateKeyPairSync,
   randomBytes,
 } from 'node:crypto';
-import type { JsonWebKey, KeyObject } from 'node:crypto';
+import type { KeyObject, webcrypto } from 'node:crypto';
+type JsonWebKey = webcrypto.JsonWebKey;
 
 import { describe, expect, it } from 'vitest';
 
@@ -55,7 +56,7 @@ describe('exportPublicJwk', () => {
     const compressed = ECDH.convertKey(point, 'prime256v1', undefined, undefined, 'compressed');
     const spkiPrefix = Buffer.from('3039301306072a8648ce3d020106082a8648ce3d030107032200', 'hex');
     const imported = createPublicKey({
-      key: Buffer.concat([spkiPrefix, compressed as Buffer]),
+      key: Buffer.concat([spkiPrefix, compressed]),
       format: 'der',
       type: 'spki',
     });
