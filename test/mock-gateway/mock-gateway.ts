@@ -1,7 +1,7 @@
 /**
  * Contract-only fake gateway for tests. It implements only the published
- * wire contract: the gateway JWKS, party JWKS, the webhook result endpoint
- * and generic party-authenticated `/v1/` routes, with keys generated per
+ * wire contract: the gateway JWKS, party JWKS, the webhook result endpoint,
+ * listing creation and generic party-authenticated `/v1/` routes, with keys generated per
  * instance. Use `mock.transport` in memory, or `startHttpsServer` for a
  * real TLS endpoint over the same handler.
  */
@@ -14,6 +14,8 @@ import { startHttpsServer } from './https-server';
 import type { HttpsServerOptions, MockHttpsServer } from './https-server';
 import { bearerToken, errorResponse, jsonResponse, lowerCaseHeaders, parseJsonBody } from './http';
 import type { HandleOutcome, MockRequest, MockResponse } from './http';
+import { ListingStore } from './listings';
+import type { MockListing } from './listings';
 import { createMinters } from './minters';
 import type { DeliveryInput, EventInput, ResultTicketInput } from './minters';
 import { PartyRegistry } from './parties';
@@ -62,6 +64,7 @@ export class MockGateway {
   readonly transport: Transport;
   readonly #parties = new PartyRegistry();
   readonly #results = new ResultEndpoint(this.keys);
+  readonly #listings = new ListingStore();
   readonly #minters;
   readonly #faults = new FaultQueue();
   readonly #sleep: (ms: number) => Promise<void>;
@@ -99,6 +102,11 @@ export class MockGateway {
   /** Why each refused result ticket was refused, in order. */
   get resultFailures(): readonly TicketFailure[] {
     return [...this.#results.failures];
+  }
+
+  /** Listings created through `POST /v1/listings`, in order. */
+  get listings(): readonly MockListing[] {
+    return this.#listings.listings;
   }
 
   /** Forgets the request log. */
@@ -181,6 +189,7 @@ export class MockGateway {
     if (method === 'GET' && partyJwks !== null) return this.#partyJwks(partyJwks[1] ?? '');
     const result = RESULT_PATH.exec(path);
     if (method === 'POST' && result !== null) return this.#result(result[1] ?? '', request);
+    if (method === 'POST' && path === '/v1/listings') return this.#createListing(request);
     if (GENERIC_METHODS.has(method) && ECHO_PATH.test(path)) return this.#echo(request);
     return errorResponse(404, 'MOCK-NOT-FOUND', 'not found');
   }
@@ -204,6 +213,12 @@ export class MockGateway {
     if (result.ok) return result.partyId;
     this.#authFailures.push(result.reason);
     return undefined;
+  }
+
+  #createListing(request: MockRequest): MockResponse {
+    const party = this.#authenticate(request);
+    if (party === undefined) return errorResponse(401, 'MOCK-AUTH', 'unauthorized');
+    return this.#listings.handle(party, request);
   }
 
   #echo(request: MockRequest): MockResponse {
