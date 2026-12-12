@@ -12,7 +12,7 @@ let harness: ActionHarness;
 const LISTING: INodeParameters = {
   operation: 'createListing',
   listingName: 'Test listing',
-  endpointUrl: 'https://provider.example.com/channel',
+  endpointUrl: 'https://n8n.example.com/channel',
 };
 
 beforeEach(() => {
@@ -48,7 +48,7 @@ describe('Create Listing', () => {
     expect(header(call, 'Content-Type')).toBe('application/json');
     expect(bodyOf(call)).toEqual({
       name: 'Test listing',
-      endpoint_url: 'https://provider.example.com/channel',
+      endpoint_url: 'https://n8n.example.com/channel',
       price: 0,
       invocation: 'commodity',
       price_scope: 'party',
@@ -61,7 +61,7 @@ describe('Create Listing', () => {
     harness.parameters = {
       ...LISTING,
       listingDescription: 'A test listing',
-      endpointUrl: 'https://provider.example.com:8443/channel?tier=1',
+      endpointUrl: 'https://n8n.example.com:8443/channel?tier=1',
       price: '={{ $json.price }}',
       invocation: 'webhook',
       priceScope: 'user',
@@ -75,7 +75,7 @@ describe('Create Listing', () => {
     expect(bodyOf(call)).toEqual({
       name: 'Test listing',
       description: 'A test listing',
-      endpoint_url: 'https://provider.example.com:8443/channel?tier=1',
+      endpoint_url: 'https://n8n.example.com:8443/channel?tier=1',
       price: 1500,
       invocation: 'webhook',
       price_scope: 'user',
@@ -140,14 +140,14 @@ describe('Create Listing: validation before sending', () => {
 
   it.each([
     '',
-    'http://provider.example.com/channel',
-    'provider.example.com/channel',
+    'http://n8n.example.com/channel',
+    'n8n.example.com/channel',
     '/channel',
-    'https://user:secret@provider.example.com/channel',
-    'https://provider.example.com/channel#part',
-    'https://provider.example.com/a b',
-    'ftp://provider.example.com/channel',
-    `https://provider.example.com/${'a'.repeat(2048)}`,
+    'https://user:pw@n8n.example.com/channel',
+    'https://n8n.example.com/channel#part',
+    'https://n8n.example.com/a b',
+    'ftp://n8n.example.com/channel',
+    `https://n8n.example.com/${'a'.repeat(2048)}`,
     '={{ 5 }}',
   ])('refuses the endpoint URL %j', async (endpointUrl) => {
     harness.parameters['endpointUrl'] = endpointUrl;

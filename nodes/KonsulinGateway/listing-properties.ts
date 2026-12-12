@@ -32,7 +32,7 @@ export const listingProperties: INodeProperties[] = [
     type: 'string',
     required: true,
     default: '',
-    placeholder: 'https://provider.example.com/channel',
+    placeholder: 'https://n8n.example.com/channel',
     description: 'Where buyers communicate with this provider after authorization (https)',
     displayOptions: forCreateListing,
   },

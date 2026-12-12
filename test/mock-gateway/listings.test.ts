@@ -15,7 +15,7 @@ const KEY_B = 'listing-key-b';
 
 const LISTING = {
   name: 'Test listing',
-  endpoint_url: 'https://provider.example.com/channel',
+  endpoint_url: 'https://n8n.example.com/channel',
   price: 0,
 };
 
@@ -86,7 +86,7 @@ describe('mock gateway: POST /v1/listings', () => {
         listingId: 'lst-test-1',
         partyId: SELF,
         name: 'Test listing',
-        endpointUrl: 'https://provider.example.com/channel',
+        endpointUrl: 'https://n8n.example.com/channel',
         price: 0,
         invocation: 'commodity',
         priceScope: 'party',
