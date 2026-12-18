@@ -2,8 +2,8 @@
 # with the pinned node. Every quality check runs through `mise run qc`, the
 # same entry point lefthook and CI use.
 [tools]
-node = "26.14.0"
-lefthook = "2.3.1"
+node = "26.15.0"
+lefthook = "2.3.2"
 gitleaks = "8.30.1"
 actionlint = "1.7.12"
 
