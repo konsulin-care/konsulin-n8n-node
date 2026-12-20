@@ -50,6 +50,7 @@ describe('mintDelivery', () => {
       'sub',
       'purpose',
       'webhook_id',
+      'mode',
       'service',
       'listing_id',
       'user_ref',
@@ -88,6 +89,7 @@ describe('mintDelivery', () => {
       'sub',
       'purpose',
       'webhook_id',
+      'mode',
       'body_sha256',
       'iat',
       'exp',
@@ -138,6 +140,36 @@ describe('mintDelivery', () => {
     expect(header).toEqual({ alg: 'HS256', typ: 'ks-delivery+jwt' });
     expect(payload).toMatchObject({ iat: '1', extra: true });
     expect(payload).not.toHaveProperty('exp');
+  });
+
+  it('derives mode sync for a JSON-string body and async for any other body', () => {
+    const { minters } = setup();
+    const base = { aud: SELF, sub: CALLER, webhookId: 'wh-1' };
+    const sync = minters.mintDelivery({ ...base, body: Buffer.from('"hello"') });
+    const asyncObject = minters.mintDelivery({ ...base, body: Buffer.from('{"a":1}') });
+    const asyncNumber = minters.mintDelivery({ ...base, body: Buffer.from('42') });
+    const asyncGarbage = minters.mintDelivery({ ...base, body: Buffer.from('not json') });
+    expect(partsOf(sync).payload).toMatchObject({ mode: 'sync' });
+    expect(partsOf(asyncObject).payload).toMatchObject({ mode: 'async' });
+    expect(partsOf(asyncNumber).payload).toMatchObject({ mode: 'async' });
+    expect(partsOf(asyncGarbage).payload).toMatchObject({ mode: 'async' });
+  });
+
+  it('lets an explicit mode override the derived mode and a claims override remove it', () => {
+    const { minters } = setup();
+    const base = { aud: SELF, sub: CALLER, webhookId: 'wh-1' };
+    const overridden = minters.mintDelivery({
+      ...base,
+      body: Buffer.from('"hello"'),
+      mode: 'async',
+    });
+    expect(partsOf(overridden).payload).toMatchObject({ mode: 'async' });
+    const removed = minters.mintDelivery({
+      ...base,
+      body: Buffer.from('{"a":1}'),
+      claims: { mode: undefined },
+    });
+    expect(partsOf(removed).payload).not.toHaveProperty('mode');
   });
 
   it('signs with a chosen kid, also a key no longer published', async () => {

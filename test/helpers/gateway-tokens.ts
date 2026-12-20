@@ -91,6 +91,7 @@ export function deliveryClaims(body: Uint8Array, overrides: Members = {}): Membe
     iat: NOW,
     iss: 'gateway',
     listing_id: 'lst-test',
+    mode: 'async',
     payment_id: 'pay-test',
     purpose: 'webhook-delivery',
     service: SERVICE,

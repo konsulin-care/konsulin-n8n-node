@@ -38,6 +38,8 @@ export interface DeliveryInput extends TokenOverrides {
   readonly listingId?: string;
   readonly userRef?: string;
   readonly paymentId?: string;
+  /** Delivery mode claim; when absent derived from body (JSON string -> sync, else async). */
+  readonly mode?: 'sync' | 'async';
   /** The exact request body the token binds. */
   readonly body: Uint8Array;
   readonly purpose?: string;
@@ -83,6 +85,16 @@ function applyOverrides(base: Members, overrides: Members = {}): Members {
   return merged;
 }
 
+/** Derives the delivery mode from the body: JSON string -> sync, anything else -> async. */
+function deriveMode(body: Uint8Array): 'sync' | 'async' {
+  try {
+    const parsed: unknown = JSON.parse(new TextDecoder().decode(body));
+    return typeof parsed === 'string' ? 'sync' : 'async';
+  } catch {
+    return 'async';
+  }
+}
+
 /** Present optional claims only, in the given order. */
 function optional(entries: readonly (readonly [string, string | undefined])[]): Members {
   return Object.fromEntries(entries.filter(([, value]) => value !== undefined));
@@ -118,6 +130,7 @@ export function createMinters(ring: GatewayKeyRing, nowSeconds: () => number): M
           sub: input.sub,
           purpose: input.purpose ?? 'webhook-delivery',
           webhook_id: input.webhookId,
+          mode: input.mode ?? deriveMode(input.body),
           ...optional([
             ['service', input.service],
             ['listing_id', input.listingId],
