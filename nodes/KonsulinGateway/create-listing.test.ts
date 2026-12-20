@@ -64,6 +64,7 @@ describe('Create Listing', () => {
       endpointUrl: 'https://n8n.example.com:8443/channel?tier=1',
       price: '={{ $json.price }}',
       invocation: 'webhook',
+      mode: 'async',
       priceScope: 'user',
       metering: 'provider',
       listingIdempotencyKey: 'listing-0001',
@@ -78,6 +79,7 @@ describe('Create Listing', () => {
       endpoint_url: 'https://n8n.example.com:8443/channel?tier=1',
       price: 1500,
       invocation: 'webhook',
+      mode: 'async',
       price_scope: 'user',
       metering: 'provider',
     });

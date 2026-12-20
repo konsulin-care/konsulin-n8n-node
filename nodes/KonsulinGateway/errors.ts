@@ -43,6 +43,7 @@ export type ActionErrorCode =
   | 'listing.invocation'
   | 'listing.price_scope'
   | 'listing.metering'
+  | 'listing.mode'
   | 'listing.response';
 
 const ACTION_MESSAGES: Readonly<Record<ActionErrorCode, string>> = {
@@ -74,6 +75,7 @@ const ACTION_MESSAGES: Readonly<Record<ActionErrorCode, string>> = {
   'listing.invocation': 'Invocation must be commodity or webhook',
   'listing.price_scope': 'Price Scope must be party or user',
   'listing.metering': 'Metering must be gateway or provider',
+  'listing.mode': 'Mode must be sync or async',
   'listing.response': 'The gateway answer holds no listing_id and state',
 };
 

@@ -59,6 +59,18 @@ export const listingProperties: INodeProperties[] = [
     displayOptions: forCreateListing,
   },
   {
+    displayName: 'Mode',
+    name: 'mode',
+    type: 'options',
+    options: [
+      { name: 'Sync', value: 'sync', description: 'The workflow answers within the sync deadline' },
+      { name: 'Async', value: 'async', description: 'The workflow answers later with Send Result' },
+    ],
+    required: true,
+    default: '',
+    displayOptions: { show: { operation: ['createListing'], invocation: ['webhook'] } },
+  },
+  {
     displayName: 'Price Scope',
     name: 'priceScope',
     type: 'options',
