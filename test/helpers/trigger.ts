@@ -138,7 +138,7 @@ export class TriggerHarness {
 
   credential: Members = credentialDataOf(this.party, {}, this.origin);
   parameters: INodeParameters = {
-    accept: 'async',
+    kind: 'invocation',
     service: SERVICE,
     senderPolicy: 'allowlist',
     senders: CALLER,

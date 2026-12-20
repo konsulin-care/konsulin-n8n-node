@@ -4,6 +4,7 @@ import { resetReplayRegistryForTests } from '../../lib/replay/registry';
 import { NOW } from '../../test/helpers/gateway-tokens';
 import { FakeResponse, TriggerHarness, emittedItem } from '../../test/helpers/trigger';
 import type { FakeRequest } from '../../test/helpers/trigger';
+import { readTriggerConfig } from './trigger-config';
 import { runTriggerWebhook } from './webhook';
 
 // The replay state follows the real HTTP outcome (decision record
@@ -27,6 +28,26 @@ afterEach(() => {
 function again(request: FakeRequest): FakeRequest {
   return { ...request, headers: { ...request.headers } };
 }
+
+describe('Konsulin Trigger configuration', () => {
+  it('reads the kind only and ignores a legacy accept parameter', () => {
+    const values: Record<string, unknown> = {
+      kind: 'invocation',
+      accept: 'event',
+      service: 'svc-test',
+      senderPolicy: 'any',
+      respond: 'node',
+      dataFormat: 'json',
+      eventPurposes: ['service-result'],
+    };
+    const context = {
+      getNodeParameter: (name: string) => values[name] ?? null,
+    } as unknown as Parameters<typeof readTriggerConfig>[0];
+    const config = readTriggerConfig(context, 'pty-test-self', false);
+    expect(config.accept).toBe('invocation');
+    expect(config.respond).toBe('node');
+  });
+});
 
 describe('Konsulin Trigger webhook: settle on the response', () => {
   it('treats a delivered 200 accepted as done: a retry is a 200 duplicate with no workflow', async () => {
@@ -102,7 +123,6 @@ describe('Konsulin Trigger webhook: settle on the response', () => {
   });
 
   it('answers a completed sync delivery again with 409', async () => {
-    harness.parameters['accept'] = 'sync';
     const request = harness.delivery({ mode: 'sync' });
     (await harness.run(request)).response.answer(200);
     const retry = await harness.run(again(request));

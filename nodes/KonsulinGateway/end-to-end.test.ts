@@ -80,7 +80,6 @@ function dataAtCaller(jwe: string): unknown {
 
 describe('Konsulin Trigger to Send Result: sync', () => {
   it('answers the deferred sync delivery with a result only the caller opens', async () => {
-    trigger.parameters['accept'] = 'sync';
     const run = await trigger.run(trigger.delivery({ mode: 'sync', webhookId: 'wh-e2e-sync' }));
     expect(run.response.headersSent).toBe(false);
     action.parameters = { operation: 'sendResult' };
@@ -93,7 +92,6 @@ describe('Konsulin Trigger to Send Result: sync', () => {
   });
 
   it('settles the delivery as done, so a retry is refused as a completed sync call', async () => {
-    trigger.parameters['accept'] = 'sync';
     const first = await trigger.run(trigger.delivery({ mode: 'sync', webhookId: 'wh-e2e-done' }));
     action.parameters = { operation: 'sendResult' };
     action.items = [withResult(emittedItem(first))];
@@ -105,7 +103,6 @@ describe('Konsulin Trigger to Send Result: sync', () => {
 
 describe('Konsulin Trigger to Send Result: a missed deadline', () => {
   it("sends nothing, so n8n's static 500 releases the delivery for the retry", async () => {
-    trigger.parameters['accept'] = 'sync';
     const run = await trigger.run(trigger.delivery({ mode: 'sync', webhookId: 'wh-e2e-late' }));
     vi.setSystemTime(NOW * 1000 + 13_001);
     action.parameters = { operation: 'sendResult' };
