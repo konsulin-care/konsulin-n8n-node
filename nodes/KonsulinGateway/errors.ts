@@ -46,6 +46,7 @@ export type ActionErrorCode =
   | 'listing.mode'
   | 'listing.billing'
   | 'listing.period'
+  | 'listing.quota'
   | 'listing.response';
 
 const ACTION_MESSAGES: Readonly<Record<ActionErrorCode, string>> = {
@@ -80,6 +81,7 @@ const ACTION_MESSAGES: Readonly<Record<ActionErrorCode, string>> = {
   'listing.mode': 'Mode must be sync or async',
   'listing.billing': 'Billing must be one_time, per_use or subscription',
   'listing.period': 'Period must be month, quarter or year',
+  'listing.quota': 'Quota must be a positive whole number, or empty, and requires gateway metering',
   'listing.response': 'The gateway answer holds no listing_id and state',
 };
 

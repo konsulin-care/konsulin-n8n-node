@@ -90,3 +90,60 @@ describe('Create Listing: billing and period', () => {
     expect(error.description).toBe('Reason: listing.billing');
   });
 });
+
+describe('Create Listing: quota', () => {
+  const SUBSCRIPTION: INodeParameters = {
+    ...LISTING,
+    billing: 'subscription',
+    period: 'month',
+    metering: 'gateway',
+  };
+
+  it.each([
+    ['a number', 25, 25],
+    ['a digit string', '25', 25],
+  ])('sends a positive integer quota given as %s', async (_label, quota, expected) => {
+    harness.parameters = { ...SUBSCRIPTION, quota };
+    expect(onlyJson(await harness.run())['listing_id']).toBe('lst-test-1');
+    expect(bodyOf(harness.gatewayCalls.calls[0])['quota']).toBe(expected);
+  });
+
+  it.each([
+    ['zero', 0],
+    ['empty', ''],
+  ])('omits an unset quota that is %s', async (_label, quota) => {
+    harness.parameters = { ...SUBSCRIPTION, quota };
+    expect(onlyJson(await harness.run())['listing_id']).toBe('lst-test-1');
+    expect(bodyOf(harness.gatewayCalls.calls[0])).not.toHaveProperty('quota');
+  });
+
+  it.each([
+    ['negative', -1],
+    ['fractional', 1.5],
+    ['zero string', '0'],
+    ['text', 'many'],
+    ['not text', '={{ true }}'],
+  ])('refuses a quota that is %s', async (_label, quota) => {
+    harness.parameters = { ...SUBSCRIPTION, quota };
+    const error = await refusal();
+    expect(error.message).toBe(
+      'Quota must be a positive whole number, or empty, and requires gateway metering',
+    );
+    expect(error.description).toBe('Reason: listing.quota');
+  });
+
+  it('refuses a set quota with provider metering', async () => {
+    harness.parameters = { ...SUBSCRIPTION, metering: 'provider', quota: 25 };
+    const error = await refusal();
+    expect(error.message).toBe(
+      'Quota must be a positive whole number, or empty, and requires gateway metering',
+    );
+    expect(error.description).toBe('Reason: listing.quota');
+  });
+
+  it('allows an unset quota with provider metering', async () => {
+    harness.parameters = { ...SUBSCRIPTION, metering: 'provider', quota: 0 };
+    expect(onlyJson(await harness.run())['listing_id']).toBe('lst-test-1');
+    expect(bodyOf(harness.gatewayCalls.calls[0])).not.toHaveProperty('quota');
+  });
+});

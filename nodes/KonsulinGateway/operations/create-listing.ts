@@ -13,7 +13,14 @@ import { signedRequest } from '../../../lib/gateway/signed-request';
 import type { SignedRequestInput } from '../../../lib/gateway/signed-request';
 import { ActionError } from '../errors';
 import type { OperationInput } from '../execute';
-import { endpointUrlOf, periodOf, priceOf, readChoices, refusalOf } from './listing-fields';
+import {
+  endpointUrlOf,
+  periodOf,
+  priceOf,
+  quotaOf,
+  readChoices,
+  refusalOf,
+} from './listing-fields';
 
 const MODES = ['sync', 'async'] as const;
 
@@ -47,6 +54,8 @@ function bodyOf(input: OperationInput): Record<string, string | number> {
   }
   if (choices['billing'] === 'subscription') {
     body['period'] = periodOf(read('period', ''));
+    const quota = quotaOf(read('quota', 0), choices['metering']);
+    if (quota !== undefined) body['quota'] = quota;
   }
   return body;
 }

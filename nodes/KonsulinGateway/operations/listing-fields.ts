@@ -28,6 +28,8 @@ const CHOICES: readonly Choice[] = [
 
 /** The period values a subscription listing accepts. */
 const PERIODS = ['month', 'quarter', 'year'] as const;
+/** A quota typed as text: digits only. */
+const QUOTA_DIGITS = /^[0-9]+$/;
 
 /** The subscription period: month, quarter or year. */
 export function periodOf(value: unknown): string {
@@ -35,6 +37,22 @@ export function periodOf(value: unknown): string {
     throw new ActionError('listing.period');
   }
   return value;
+}
+
+/**
+ * The subscription quota: unset (0 or empty) omits it; otherwise a positive
+ * safe integer, refused when metering is provider.
+ */
+export function quotaOf(value: unknown, metering?: string): number | undefined {
+  if (value === undefined || value === null || value === 0 || value === '') return undefined;
+  let quota: number | undefined;
+  if (typeof value === 'number' && Number.isSafeInteger(value) && value > 0) quota = value;
+  if (typeof value === 'string' && QUOTA_DIGITS.test(value)) {
+    const parsed = Number(value);
+    if (Number.isSafeInteger(parsed) && parsed > 0) quota = parsed;
+  }
+  if (quota === undefined || metering === 'provider') throw new ActionError('listing.quota');
+  return quota;
 }
 
 /**

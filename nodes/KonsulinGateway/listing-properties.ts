@@ -100,6 +100,16 @@ export const listingProperties: INodeProperties[] = [
     displayOptions: { show: { operation: ['createListing'], billing: ['subscription'] } },
   },
   {
+    displayName: 'Quota',
+    name: 'quota',
+    type: 'number',
+    typeOptions: { minValue: 0, numberPrecision: 0 },
+    default: 0,
+    description:
+      'Optional positive whole number of uses; 0 leaves it unset. Only with gateway metering.',
+    displayOptions: { show: { operation: ['createListing'], billing: ['subscription'] } },
+  },
+  {
     displayName: 'Price Scope',
     name: 'priceScope',
     type: 'options',
