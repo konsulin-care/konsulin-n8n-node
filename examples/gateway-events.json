@@ -3,6 +3,7 @@
   "nodes": [
     {
       "parameters": {
+        "kind": "event",
         "accept": "event",
         "eventPurposes": ["service-receipt", "service-result"]
       },

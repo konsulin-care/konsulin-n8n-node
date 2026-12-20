@@ -3,6 +3,7 @@
   "nodes": [
     {
       "parameters": {
+        "kind": "invocation",
         "accept": "sync",
         "service": "svc-test",
         "senderPolicy": "allowlist",

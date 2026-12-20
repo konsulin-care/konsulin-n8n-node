@@ -126,10 +126,17 @@ describe.each(EXAMPLES)('examples/%s', (name) => {
     }
   });
 
+  it('declares its trigger kind as invocation or event, with only gateway-events using event', () => {
+    const trigger = example(name).nodes[0] ?? {};
+    const kind = parametersOf(trigger)['kind'];
+    expect(['invocation', 'event']).toContain(kind);
+    expect(kind).toBe(name === 'gateway-events.json' ? 'event' : 'invocation');
+  });
+
   it('allows only placeholder senders and the placeholder service', () => {
     const trigger = example(name).nodes[0] ?? {};
     const parameters = parametersOf(trigger);
-    if (parameters['accept'] === 'event') return;
+    if (parameters['kind'] === 'event') return;
     expect(parameters['service']).toBe('svc-test');
     expect(parameters['senderPolicy']).toBe('allowlist');
     const senders = String(parameters['senders']).split(/[\s,]+/);
