@@ -17,6 +17,7 @@ import type { HandleOutcome, MockRequest, MockResponse } from './http';
 import { ListingStore } from './listings';
 import type { MockListing } from './listings';
 import { createMinters } from './minters';
+import { OwnerListings } from './owner-listings';
 import type { DeliveryInput, EventInput, ResultTicketInput } from './minters';
 import { PartyRegistry } from './parties';
 import type { PartyAuthFailure, PartyRegistration } from './parties';
@@ -44,6 +45,7 @@ const NO_STORE = { 'cache-control': 'no-store' };
 const WRITE_METHODS: ReadonlySet<string> = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const GENERIC_METHODS: ReadonlySet<string> = new Set(['GET', ...WRITE_METHODS]);
 const PARTY_JWKS_PATH = /^\/v1\/parties\/([^/]+)\/jwks$/;
+const LISTING_PATH = /^\/v1\/listings\/([^/]+)$/;
 const RESULT_PATH = /^\/v1\/webhooks\/([^/]+)\/result$/;
 const ECHO_PATH = /^\/v1\/echo(?:\/.*)?$/;
 
@@ -65,6 +67,7 @@ export class MockGateway {
   readonly #parties = new PartyRegistry();
   readonly #results = new ResultEndpoint(this.keys);
   readonly #listings = new ListingStore();
+  readonly #ownerListings = new OwnerListings(this.#listings);
   readonly #minters;
   readonly #faults = new FaultQueue();
   readonly #sleep: (ms: number) => Promise<void>;
@@ -190,6 +193,17 @@ export class MockGateway {
     const result = RESULT_PATH.exec(path);
     if (method === 'POST' && result !== null) return this.#result(result[1] ?? '', request);
     if (method === 'POST' && path === '/v1/listings') return this.#createListing(request);
+    if (path === '/v1/listings/mine') {
+      if (method === 'GET') return this.#listMine(request);
+      return errorResponse(404, 'MOCK-NOT-FOUND', 'not found');
+    }
+    const listing = LISTING_PATH.exec(path);
+    if (listing !== null && method === 'GET') {
+      return this.#getListing(listing[1] ?? '', request);
+    }
+    if (listing !== null && method === 'PATCH') {
+      return this.#patchListing(listing[1] ?? '', request);
+    }
     if (GENERIC_METHODS.has(method) && ECHO_PATH.test(path)) return this.#echo(request);
     return errorResponse(404, 'MOCK-NOT-FOUND', 'not found');
   }
@@ -219,6 +233,24 @@ export class MockGateway {
     const party = this.#authenticate(request);
     if (party === undefined) return errorResponse(401, 'MOCK-AUTH', 'unauthorized');
     return this.#listings.handle(party, request);
+  }
+
+  #listMine(request: MockRequest): MockResponse {
+    const party = this.#authenticate(request);
+    if (party === undefined) return errorResponse(401, 'MOCK-AUTH', 'unauthorized');
+    return this.#ownerListings.list(party, request.search);
+  }
+
+  #getListing(segment: string, request: MockRequest): MockResponse {
+    const party = this.#authenticate(request);
+    if (party === undefined) return errorResponse(401, 'MOCK-AUTH', 'unauthorized');
+    return this.#ownerListings.get(party, decodeSegment(segment));
+  }
+
+  #patchListing(segment: string, request: MockRequest): MockResponse {
+    const party = this.#authenticate(request);
+    if (party === undefined) return errorResponse(401, 'MOCK-AUTH', 'unauthorized');
+    return this.#ownerListings.patch(party, decodeSegment(segment), request);
   }
 
   #echo(request: MockRequest): MockResponse {
