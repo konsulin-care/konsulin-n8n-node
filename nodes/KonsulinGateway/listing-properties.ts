@@ -71,6 +71,35 @@ export const listingProperties: INodeProperties[] = [
     displayOptions: { show: { operation: ['createListing'], invocation: ['webhook'] } },
   },
   {
+    displayName: 'Billing',
+    name: 'billing',
+    type: 'options',
+    options: [
+      { name: 'One-Time', value: 'one_time', description: 'A single purchase' },
+      { name: 'Per Use', value: 'per_use', description: 'Each use is paid separately' },
+      {
+        name: 'Subscription',
+        value: 'subscription',
+        description: 'Recurring access billed per period',
+      },
+    ],
+    default: 'one_time',
+    displayOptions: forCreateListing,
+  },
+  {
+    displayName: 'Period',
+    name: 'period',
+    type: 'options',
+    options: [
+      { name: 'Month', value: 'month' },
+      { name: 'Quarter', value: 'quarter' },
+      { name: 'Year', value: 'year' },
+    ],
+    required: true,
+    default: '',
+    displayOptions: { show: { operation: ['createListing'], billing: ['subscription'] } },
+  },
+  {
     displayName: 'Price Scope',
     name: 'priceScope',
     type: 'options',

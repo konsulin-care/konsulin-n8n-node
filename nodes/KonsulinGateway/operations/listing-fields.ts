@@ -15,13 +15,27 @@ const PRICE_DIGITS = /^[0-9]{1,15}$/;
 /** Statuses with their own listing sentence. */
 export const LISTING_STATUSES: ReadonlySet<number> = new Set([400, 401, 409]);
 
-/** The choice parameters: parameter name, body member, reason code, allowed values. */
-const CHOICES: readonly (readonly [string, string, ActionErrorCode, readonly string[], string])[] =
-  [
-    ['invocation', 'invocation', 'listing.invocation', ['commodity', 'webhook'], 'commodity'],
-    ['priceScope', 'price_scope', 'listing.price_scope', ['party', 'user'], 'party'],
-    ['metering', 'metering', 'listing.metering', ['gateway', 'provider'], 'gateway'],
-  ];
+/** One choice parameter: parameter name, body member, reason code, allowed values, default. */
+type Choice = readonly [string, string, ActionErrorCode, readonly string[], string];
+
+/** The choice parameters, in the order they are read. */
+const CHOICES: readonly Choice[] = [
+  ['invocation', 'invocation', 'listing.invocation', ['commodity', 'webhook'], 'commodity'],
+  ['priceScope', 'price_scope', 'listing.price_scope', ['party', 'user'], 'party'],
+  ['metering', 'metering', 'listing.metering', ['gateway', 'provider'], 'gateway'],
+  ['billing', 'billing', 'listing.billing', ['one_time', 'per_use', 'subscription'], 'one_time'],
+];
+
+/** The period values a subscription listing accepts. */
+const PERIODS = ['month', 'quarter', 'year'] as const;
+
+/** The subscription period: month, quarter or year. */
+export function periodOf(value: unknown): string {
+  if (typeof value !== 'string' || !(PERIODS as readonly string[]).includes(value)) {
+    throw new ActionError('listing.period');
+  }
+  return value;
+}
 
 /**
  * The endpoint URL as given: absolute https with a host, no user info or

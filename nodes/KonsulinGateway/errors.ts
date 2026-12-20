@@ -44,6 +44,8 @@ export type ActionErrorCode =
   | 'listing.price_scope'
   | 'listing.metering'
   | 'listing.mode'
+  | 'listing.billing'
+  | 'listing.period'
   | 'listing.response';
 
 const ACTION_MESSAGES: Readonly<Record<ActionErrorCode, string>> = {
@@ -76,6 +78,8 @@ const ACTION_MESSAGES: Readonly<Record<ActionErrorCode, string>> = {
   'listing.price_scope': 'Price Scope must be party or user',
   'listing.metering': 'Metering must be gateway or provider',
   'listing.mode': 'Mode must be sync or async',
+  'listing.billing': 'Billing must be one_time, per_use or subscription',
+  'listing.period': 'Period must be month, quarter or year',
   'listing.response': 'The gateway answer holds no listing_id and state',
 };
 

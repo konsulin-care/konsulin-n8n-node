@@ -53,6 +53,7 @@ describe('Create Listing', () => {
       invocation: 'commodity',
       price_scope: 'party',
       metering: 'gateway',
+      billing: 'one_time',
     });
     expect(harness.mock.listings).toMatchObject([{ partyId: SELF, name: 'Test listing' }]);
   });
@@ -82,6 +83,7 @@ describe('Create Listing', () => {
       mode: 'async',
       price_scope: 'user',
       metering: 'provider',
+      billing: 'one_time',
     });
   });
 
