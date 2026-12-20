@@ -59,7 +59,9 @@ describe('examples/sync-reply.json', () => {
   });
 
   it('refuses an async body on the sync trigger with 400', async () => {
-    const run = await workflow.send(workflow.invocation({ webhookId: 'wh-wf-shape' }));
+    const run = await workflow.send(
+      workflow.invocation({ webhookId: 'wh-wf-shape', token: { claims: { mode: 'sync' } } }),
+    );
     expect(run).toMatchObject({ status: 400, executed: false });
   });
 });
