@@ -95,14 +95,14 @@ function metaOf(
  * Respond-Immediately mode (`now`), else the workflow (`node`).
  */
 function replyContext(
-  body: InvocationBody,
+  mode: ReplyMode,
   ticket: VerifiedTicket | undefined,
   verified: VerifiedInvocation,
   service: string,
 ): ReplyContext {
   const { claims, receivedAt } = verified;
   const common = { v: 1, to: claims.sub, service, webhookId: claims.webhookId } as const;
-  if (body.mode === 'sync') {
+  if (mode === 'sync') {
     const deadline = receivedAt + SYNC_REPLY_WINDOW_MS;
     return { ...common, mode: 'sync', respond: 'node', deadline };
   }
@@ -135,7 +135,9 @@ function checkTicket(ticket: PendingTicket | undefined): VerifiedTicket | undefi
 async function prepare(verified: VerifiedInvocation): Promise<Prepared> {
   const { claims, settings, deps } = verified;
   const service = authorizeInvocation(claims, settings, deps);
-  const body = parseInvocationBody(verified.body, settings.accept);
+  const { mode } = claims;
+  if (mode === undefined) refuse(401, 'token.mode');
+  const body = parseInvocationBody(verified.body, mode);
   const token = body?.mode === 'async' ? body.resultTicket : undefined;
   if (token === undefined) return { service, body, ticket: undefined };
   const result = await captureAsync(
@@ -153,16 +155,11 @@ async function prepare(verified: VerifiedInvocation): Promise<Prepared> {
 
 /**
  * The answer to a completed delivery: 200 duplicate for async, 409 for
- * sync. On a both trigger the body shape decides, and a body of neither
- * shape is refused as such.
+ * sync, decided by the verified claim before any body shape check.
  */
-function duplicateAnswer(
-  verified: VerifiedInvocation,
-  body: InvocationBody | undefined,
-): InboundOutcome {
-  const { accept } = verified.settings;
-  const mode = accept === 'both' ? body?.mode : accept;
-  if (mode === undefined) refuse(400, 'body.shape');
+function duplicateAnswer(verified: VerifiedInvocation): InboundOutcome {
+  const { mode } = verified.claims;
+  if (mode === undefined) refuse(401, 'token.mode');
   if (mode === 'sync') refuse(409, 'replay.duplicate');
   return duplicate(200, verified.claims.webhookId);
 }
@@ -197,15 +194,17 @@ function openEnvelope(
 function commit(verified: VerifiedInvocation, prepared: Prepared): InboundOutcome {
   const { claims, settings, deps } = verified;
   const { service, body } = prepared;
+  const { mode } = claims;
+  if (mode === undefined) refuse(401, 'token.mode');
   const nowMs = deps.now();
-  if (isDone(deps, claims.webhookId, nowMs)) return duplicateAnswer(verified, body);
+  if (isDone(deps, claims.webhookId, nowMs)) return duplicateAnswer(verified);
   if (body === undefined) refuse(400, 'body.shape');
   const ticket = checkTicket(prepared.ticket);
   const opened = openEnvelope(verified, body.envelope, service, nowMs);
   const key = nonceKey(opened.from, opened.nonce);
   if (deps.replay.seen(key, nowMs)) refuse(400, 'envelope.nonce_replay');
   const data = decodeData(opened.data, settings.dataFormat);
-  const context = replyContext(body, ticket, verified, service);
+  const context = replyContext(mode, ticket, verified, service);
   const reply = capture(() => sealReplyHandle(context, deps.encPrivateKey, settings.partyId));
   if (!reply.ok) throw replyRefusal(reply.error);
   const reservation = reserve(
@@ -217,12 +216,12 @@ function commit(verified: VerifiedInvocation, prepared: Prepared): InboundOutcom
     },
     nowMs,
   );
-  const meta = metaOf(claims, body.mode, service, verified.receivedAt, reply.value);
+  const meta = metaOf(claims, mode, service, verified.receivedAt, reply.value);
   const emit =
     'binary' in data
       ? { json: { konsulin: meta }, binary: data.binary }
       : { json: { data: data.value, konsulin: meta } };
-  const immediate = body.mode === 'async' && settings.respond === 'immediately';
+  const immediate = mode === 'async' && settings.respond === 'immediately';
   return acceptance(
     immediate ? 'immediately' : 'deferred',
     claims.webhookId,

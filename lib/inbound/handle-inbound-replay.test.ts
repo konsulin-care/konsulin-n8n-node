@@ -48,20 +48,18 @@ describe('handleInbound: replayed Webhook-Id', () => {
   });
 
   it('answers 409 for a completed sync call', async () => {
-    const config = { accept: 'sync' };
-    (await harness.run(harness.invocation({ mode: 'sync' }), config)).settle(200);
-    const outcome = await harness.run(harness.invocation({ mode: 'sync' }), config);
+    (await harness.run(harness.invocation({ mode: 'sync' }))).settle(200);
+    const outcome = await harness.run(harness.invocation({ mode: 'sync' }));
     expectRefused(outcome, 409, 'replay.duplicate');
     expect(outcome.body).toBe('{"status":"rejected"}');
   });
 
-  it('takes the duplicate answer from the body shape on a both trigger', async () => {
-    const config = { accept: 'both' };
-    (await harness.run(harness.invocation(), config)).settle(200);
-    expectDuplicate(await harness.run(harness.invocation(), config));
-    const sync = await harness.run(harness.invocation({ mode: 'sync' }), config);
-    expectRefused(sync, 409, 'replay.duplicate');
-    expectRefused(await harness.run(harness.invocation({ body: 7 }), config), 400, 'body.shape');
+  it('takes the duplicate answer from the verified claim, before the body shape', async () => {
+    (await harness.run(harness.invocation())).settle(200);
+    expectDuplicate(await harness.run(harness.invocation()));
+    expectDuplicate(await harness.run(harness.invocation({ body: 7 })));
+    const sync = harness.invocation({ body: 7, token: { claims: { mode: 'sync' } } });
+    expectRefused(await harness.run(sync), 409, 'replay.duplicate');
   });
 
   it.each([503, 500, 429, 'aborted'] as const)(
