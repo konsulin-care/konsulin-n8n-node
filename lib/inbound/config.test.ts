@@ -5,11 +5,11 @@ import type { InboundConfig } from './types';
 
 const SELF = 'pty-test-provider';
 
-/** A valid async invocation config with overrides; an undefined override removes the member. */
+/** A valid invocation config with overrides; an undefined override removes the member. */
 function config(overrides: Record<string, unknown> = {}): InboundConfig {
   const members: Record<string, unknown> = {
     partyId: SELF,
-    accept: 'async',
+    accept: 'invocation',
     service: 'svc-test',
     senderPolicy: { mode: 'allowlist', senders: ['pty-test-caller'] },
     respond: 'immediately',
@@ -25,11 +25,10 @@ function config(overrides: Record<string, unknown> = {}): InboundConfig {
 }
 
 describe('readInboundConfig: invocation modes', () => {
-  it('normalizes an async config with the default 300 s window', () => {
+  it('normalizes an invocation config with the default 300 s window', () => {
     expect(readInboundConfig(config())).toEqual({
       kind: 'invocation',
       partyId: SELF,
-      accept: 'async',
       service: 'svc-test',
       senders: ['pty-test-caller'],
       maxPerSenderPerMinute: undefined,
@@ -54,27 +53,15 @@ describe('readInboundConfig: invocation modes', () => {
     });
   });
 
-  it.each(['sync', 'both'])('forces %s replies through the workflow (respond node)', (accept) => {
-    expect(readInboundConfig(config({ accept, respond: 'immediately' }))).toMatchObject({
-      accept,
-      respond: 'node',
-    });
+  it.each(['async', 'sync', 'both'])('refuses legacy accept value %s', (accept) => {
+    expect(readInboundConfig(config({ accept }))).toBeUndefined();
   });
 
-  it.each(['sync', 'both'])(
-    'ignores the respond member of %s, which n8n omits as a hidden parameter',
-    (accept) => {
-      for (const respond of [undefined, null, 'later']) {
-        expect(readInboundConfig(config({ accept, respond })), String(respond)).toMatchObject({
-          accept,
-          respond: 'node',
-        });
-      }
-    },
-  );
-
-  it('keeps respond node for async', () => {
-    expect(readInboundConfig(config({ respond: 'node' }))).toMatchObject({ respond: 'node' });
+  it.each(['immediately', 'node'] as const)('accepts respond %s for invocation', (respond) => {
+    expect(readInboundConfig(config({ respond }))).toMatchObject({
+      kind: 'invocation',
+      respond,
+    });
   });
 
   it('returns a frozen copy of the allowlist', () => {
@@ -106,7 +93,7 @@ describe('readInboundConfig: invocation modes', () => {
     ['a fractional rate limit', { maxPerSenderPerMinute: 1.5 }],
     ['a string rate limit', { maxPerSenderPerMinute: '5' }],
     ['an unknown respond mode', { respond: 'later' }],
-    ['a missing respond mode for async', { respond: undefined }],
+    ['a missing respond mode for invocation', { respond: undefined }],
     ['a zero window', { maxAgeSeconds: 0 }],
     ['a window over 900 s', { maxAgeSeconds: 901 }],
     ['a fractional window', { maxAgeSeconds: 1.5 }],

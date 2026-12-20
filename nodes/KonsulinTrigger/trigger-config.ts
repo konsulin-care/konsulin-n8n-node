@@ -50,11 +50,12 @@ export function readTriggerConfig(
   const value = (name: string): unknown => context.getNodeParameter(name, null);
   const members: Record<string, unknown> = {
     partyId,
-    accept: value('accept'),
+    // Transitional until the node parameters use kind/respond (T7/T9).
+    accept: value('kind') ?? (value('accept') === 'event' ? 'event' : 'invocation'),
     service: value('service'),
     senderPolicy: senderPolicyOf(value('senderPolicy'), value('senders')),
     maxPerSenderPerMinute: value('maxPerSenderPerMinute'),
-    respond: value('respond'),
+    respond: value('respond') ?? 'node',
     maxAgeSeconds: value('maxAgeSeconds'),
     dataFormat: value('dataFormat'),
     eventPurposes: value('eventPurposes'),

@@ -7,18 +7,17 @@
 import { DEFAULT_MAX_AGE_SECONDS, MAX_MAX_AGE_SECONDS } from '../envelope/wrapper';
 import { isSafePathId } from '../gateway/request-url';
 import { EVENT_PURPOSES } from '../tokens/kinds';
-import type { AcceptMode, DataFormat, InboundConfig, RespondMode } from './types';
+import type { DataFormat, InboundConfig, RespondMode } from './types';
 
-/** The checked settings of an invocation trigger (async, sync or both). */
+/** The checked settings of an invocation trigger. */
 export interface InvocationSettings {
   readonly kind: 'invocation';
   readonly partyId: string;
-  readonly accept: Exclude<AcceptMode, 'event'>;
   readonly service: string;
   /** The allowlist, or undefined for any sender. */
   readonly senders: readonly string[] | undefined;
   readonly maxPerSenderPerMinute: number | undefined;
-  /** `node` whenever sync replies are possible (sync, both). */
+  /** How async deliveries are answered; sync deliveries are always deferred. */
   readonly respond: RespondMode;
   readonly maxAgeSeconds: number;
   readonly dataFormat: DataFormat;
@@ -34,7 +33,7 @@ export interface EventSettings {
 /** Checked trigger settings. */
 export type InboundSettings = InvocationSettings | EventSettings;
 
-const INVOCATION_MODES: readonly unknown[] = ['async', 'sync', 'both'];
+const ACCEPT_MODES: readonly unknown[] = ['invocation', 'event'];
 const RESPOND_MODES: readonly unknown[] = ['immediately', 'node'];
 const DATA_FORMATS: readonly unknown[] = ['json', 'text', 'binary'];
 
@@ -85,23 +84,21 @@ function readInvocation(config: LooseConfig, partyId: string): InvocationSetting
   const senders = readSenders(config.senderPolicy);
   const maxAgeSeconds = readMaxAge(config.maxAgeSeconds);
   const valid =
-    INVOCATION_MODES.includes(accept) &&
+    accept === 'invocation' &&
     isNonEmptyString(service) &&
     senders !== undefined &&
     isOptionalCount(maxPerSenderPerMinute) &&
-    // Only async reads the respond mode; sync and both always answer from the workflow.
-    (accept !== 'async' || RESPOND_MODES.includes(respond)) &&
+    RESPOND_MODES.includes(respond) &&
     maxAgeSeconds !== undefined &&
     DATA_FORMATS.includes(dataFormat);
   if (!valid) return undefined;
   return Object.freeze({
     kind: 'invocation',
     partyId,
-    accept: accept as InvocationSettings['accept'],
     service,
     senders: senders ?? undefined,
     maxPerSenderPerMinute: maxPerSenderPerMinute as number | undefined,
-    respond: accept === 'async' ? (respond as RespondMode) : 'node',
+    respond: respond as RespondMode,
     maxAgeSeconds,
     dataFormat: dataFormat as DataFormat,
   });
@@ -110,13 +107,13 @@ function readInvocation(config: LooseConfig, partyId: string): InvocationSetting
 /**
  * Checks a trigger configuration and returns frozen settings, or
  * undefined when anything is invalid. Rules: `partyId` is a valid party
- * id; invocations (async, sync, both) need a non-empty `service`, an
- * allowlist of at least one non-empty id or the explicit any-sender
- * policy, an optional non-negative integer rate limit, a known respond
- * mode for async (sync and both ignore it and always use `node`, since
- * n8n omits the hidden parameter), a window of 1 to 900 s
- * (default 300) and a known data format; events need at least one of the
- * four gateway event purposes. Members a mode does not use are ignored.
+ * id; `accept` is `invocation` or `event`; invocations need a non-empty
+ * `service`, an allowlist of at least one non-empty id or the explicit
+ * any-sender policy, an optional non-negative integer rate limit, a known
+ * respond mode (`immediately` or `node`, governing async deliveries only),
+ * a window of 1 to 900 s (default 300) and a known data format; events
+ * need at least one of the four gateway event purposes. Members a mode
+ * does not use are ignored.
  *
  * @param config - an {@link InboundConfig}, checked as if it could hold anything
  */
@@ -125,7 +122,8 @@ export function readInboundConfig(config: unknown): InboundSettings | undefined 
   const loose = config as LooseConfig;
   const { partyId } = loose;
   if (typeof partyId !== 'string' || !isSafePathId(partyId)) return undefined;
-  if (loose.accept !== 'event') return readInvocation(loose, partyId);
+  if (!ACCEPT_MODES.includes(loose.accept)) return undefined;
+  if (loose.accept === 'invocation') return readInvocation(loose, partyId);
   const eventPurposes = nonEmptyList(loose.eventPurposes, (item) =>
     EVENT_PURPOSES.includes(item as string),
   );

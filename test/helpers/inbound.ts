@@ -38,7 +38,7 @@ export const WEBHOOK_ID = 'wh-test-delivery';
 export function inboundConfig(overrides: Members = {}): InboundConfig {
   const members: Members = {
     partyId: SELF,
-    accept: 'async',
+    accept: 'invocation',
     service: SERVICE,
     senderPolicy: { mode: 'allowlist', senders: [CALLER] },
     respond: 'immediately',
