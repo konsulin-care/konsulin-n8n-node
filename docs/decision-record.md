@@ -7,10 +7,10 @@ needs explicit maintainer approval.
 
 Public, MIT, party-side connectivity for a self-hosted n8n acting as a
 provider in the Konsulin federation. It implements only the published wire
-contract (gateway API docs, `gateway-sdk-go` v0.1.1). Zero runtime
+contract (gateway API docs, `gateway-sdk-go` v0.2.0). Zero runtime
 dependencies: `node:crypto` only. Supported: n8n >= 2.21 (Node >= 22.16);
 developed and tested on n8n 2.49.x / Node 24. Out of v1: release workflow,
-listing management beyond Create Listing, discovery, shared replay store,
+listing management beyond the listing operations, discovery, shared replay store,
 pinned peer keys, in-wrapper sender attestation, `use:enc` key rotation.
 
 ## Artifacts
@@ -50,7 +50,7 @@ pinned peer keys, in-wrapper sender attestation, `use:enc` key rotation.
 | C2 cap | `data` <= 524 288 encoded chars and <= 393 216 decoded bytes. |
 | C3 claims | Invocations require the `service` claim; `listing_id` is optional. |
 | C4 ticket | `401 GW-HOOK-007` is `already_reported` only on attempt 2+ after our own earlier attempt failed in transit (network, timeout, 5xx); otherwise it is an error. |
-| C5 mode | Sync vs async is fixed by trigger configuration; the body shape must match. |
+| C5 mode | Sync vs async comes from the signed `mode` claim in the delivery token; the body must match the claimed mode. A missing, non-string or other claim is refused 401 `token.mode`. Stricter than SDK v0.2.0: a missing claim is refused, with no fallback for older gateways. |
 | C6 | One seal per result send; the same Idempotency-Key and bytes on every retry. |
 | C7 kid | Party `kid` override allowed, default thumbprint. Inbound JWE needs a non-empty kid. |
 | C8 | Exactly one X25519 key per credential. |
@@ -59,7 +59,7 @@ pinned peer keys, in-wrapper sender attestation, `use:enc` key rotation.
 
 ## Inbound status map
 
-401 token/signature/claims/body hash · 403 wrong service or sender · 413 too
+401 token/signature/claims/body hash, including `token.mode` (missing or invalid signed mode claim; event tokens ignore mode) · 403 wrong service or sender · 413 too
 large · 400 body shape, JWE or wrapper failure (incl. nonce replay) · 409
 pre-restart wrapper or duplicate completed sync call · 200 `duplicate` for a
 completed async delivery · 429 rate limit · 503 JWKS unavailable, store full,

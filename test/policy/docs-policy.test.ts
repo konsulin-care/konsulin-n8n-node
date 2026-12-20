@@ -124,7 +124,11 @@ describe('docs/usage.md', () => {
       'Key ID',
       'Encryption Private Key',
       'TLS SPKI Pins',
-      'Accept',
+      'Kind',
+      'Mode',
+      'Billing',
+      'Period',
+      'Quota',
       'Allowed Senders',
       'Max Requests per Sender per Minute',
       'Max Envelope Age',
@@ -156,7 +160,13 @@ describe('docs/usage.md', () => {
       'JSON',
       'Text',
       'Binary',
+      'Update Listing',
+      'Get Listing',
+      'List My Listings',
+      'token.mode',
+      'body.shape',
     ]);
+    expect(doc('docs/usage.md')).not.toMatch(/\bAccept\b/);
   });
 });
 
@@ -174,6 +184,16 @@ describe('docs/usage.md: Create Listing', () => {
       'GW-PAY-008',
       'listing_id',
     ]);
+  });
+});
+
+describe('CHANGELOG.md', () => {
+  it('carries a 0.2.0 entry with a breaking-changes section', () => {
+    const text = doc('CHANGELOG.md');
+    expect(text).toMatch(/^##\s+\[?0\.2\.0\]?/m);
+    const entry = text.slice(text.search(/^##\s+\[?0\.2\.0\]?/m));
+    expect(entry).toMatch(/^###\s+Breaking/m);
+    expectPhrases('CHANGELOG.md', ['Kind', 'mode claim', 'npm version minor']);
   });
 });
 

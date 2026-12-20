@@ -9,13 +9,15 @@ gateway requests out.
 
 ## What it contains
 
-- **Konsulin Trigger**: accepts async and sync service invocations and gateway
-  events, verifies, authorizes, deduplicates and decrypts them, and emits one
-  item with the payload, gateway-asserted metadata and an opaque reply handle.
+- **Konsulin Trigger**: choose Kind Invocation (async or sync by the signed
+  `mode` claim) or Gateway Event, then verifies, authorizes, deduplicates and
+  decrypts deliveries and emits one item with the payload, gateway-asserted
+  metadata and an opaque reply handle.
 - **Konsulin Gateway**: answers an invocation with a status (Respond), seals a
   result for the caller (Seal Result), sends it in the HTTP response or through
   the gateway (Send Result), sends party-signed gateway requests (Signed
-  Request) and creates listings (Create Listing).
+  Request), and creates, updates, gets and lists listings (Create Listing,
+  Update Listing, Get Listing, List My Listings).
 - **Konsulin Gateway API** credential: gateway origin, party id, signing key,
   encryption key and optional TLS pins. Generic HTTP nodes cannot use it.
 
@@ -64,8 +66,9 @@ production delivery.
    your party id and both private keys ([usage](docs/usage.md#credential)), and
    run its connection test: it checks that the gateway publishes your keys.
 3. Import one of the [example workflows](examples/), choose your credential in
-   its Konsulin nodes, set the service and the allowed senders, and replace the
-   **Build Result** step with your service:
+   its Konsulin nodes, set the **Kind** (Invocation or Gateway Event), the
+   service and the allowed senders, and for webhook listings set the **Mode**
+   (Sync or Async); replace the **Build Result** step with your service:
    - `async-ack-immediately.json`: answer 200 at once, then post the result;
    - `async-with-result.json`: answer 200 from the workflow, then post the
      result;

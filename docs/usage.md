@@ -26,17 +26,17 @@ and checks that they publish your signing kid and your encryption key.
 Production webhook URL: `https://n8n.example.com/webhook/<webhook id>/konsulin`
 (POST). Register exactly this URL with the gateway.
 
-| Parameter                          | Meaning                                                                                                                                       |
-| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Accept                             | Async Invocation, Sync Invocation, Async or Sync Invocation (the body shape decides), or Gateway Event. The body shape must match the choice. |
-| Service                            | The only service this trigger accepts (`svc-test`); a delivery for any other gets 403.                                                        |
-| Sender Policy                      | Allowlist (default) or Any Sender. Prefer the allowlist.                                                                                      |
-| Allowed Senders                    | Party ids allowed to invoke, separated by commas or line breaks.                                                                              |
-| Max Requests per Sender per Minute | Fixed one-minute window per service and sender; over it a sender gets 429 and the gateway retries. Default 60; 0 disables it.                 |
-| Respond                            | Async only: Immediately (200 once verified) or From the Konsulin Gateway Node (the workflow answers with Respond).                            |
-| Max Envelope Age (Seconds)         | How old a sealed envelope may be on arrival: 1 to 900, default 300.                                                                           |
-| Data Format                        | How the decrypted `data` is emitted: JSON (parsed), Text (UTF-8) or Binary (binary property `data`).                                          |
-| Event Purposes                     | Gateway Event only: the purposes accepted; any other gets 403.                                                                                |
+| Parameter                          | Meaning                                                                                                                                                           |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Kind                               | Invocation (default) or Gateway Event. Invocations are async or sync by the signed `mode` claim, never by body shape.                                             |
+| Service                            | The only service this trigger accepts (`svc-test`); a delivery for any other gets 403.                                                                            |
+| Sender Policy                      | Allowlist (default) or Any Sender. Prefer the allowlist.                                                                                                          |
+| Allowed Senders                    | Party ids allowed to invoke, separated by commas or line breaks.                                                                                                  |
+| Max Requests per Sender per Minute | Fixed one-minute window per service and sender; over it a sender gets 429 and the gateway retries. Default 60; 0 disables it.                                     |
+| Respond                            | Async deliveries only: Immediately (200 once verified) or From the Node (the workflow answers with Respond). Sync deliveries are always answered by the workflow. |
+| Max Envelope Age (Seconds)         | How old a sealed envelope may be on arrival: 1 to 900, default 300.                                                                                               |
+| Data Format                        | How the decrypted `data` is emitted: JSON (parsed), Text (UTF-8) or Binary (binary property `data`).                                                              |
+| Event Purposes                     | Gateway Event only: the purposes accepted; any other gets 403.                                                                                                    |
 
 The trigger refuses every request (500) unless the workflow's own settings save
 no successful, failed or manual execution, so decrypted data is never stored.
@@ -53,22 +53,25 @@ emits the token, the envelope, the wrapper or the result ticket.
 
 ### Status map
 
-| Status                       | When                                                                                                                                                                                                      |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 200 `{"status":"accepted"}`  | Async invocation accepted, Respond: Immediately.                                                                                                                                                          |
-| 200 `{"status":"duplicate"}` | Async delivery already completed: not run again.                                                                                                                                                          |
-| 202                          | Gateway event received (`{"status":"received"}`), or already received (`{"status":"duplicate"}`).                                                                                                         |
-| 400                          | Not a POST, not `application/json`, any Content-Encoding, wrong body shape, malformed or undecryptable envelope, wrapper binding or freshness failure, replayed envelope nonce, `data` not in the format. |
-| 401                          | Missing or invalid token: signature, `kid` absent after a fresh JWKS fetch, `typ`, `alg`, issuer, audience, expiry, body hash, Webhook-Id mismatch, result ticket.                                        |
-| 403                          | Wrong service, sender not allowed, event purpose not accepted.                                                                                                                                            |
-| 409                          | Envelope sealed before the trigger's replay store started (restart rule), or a completed sync call delivered again.                                                                                       |
-| 413                          | Body over 1 MiB, or `data` over 524 288 characters or 393 216 bytes.                                                                                                                                      |
-| 429                          | Sender over its rate limit.                                                                                                                                                                               |
-| 503                          | Gateway JWKS unreachable or its refetch throttled, the same delivery still in flight, or a replay store is full.                                                                                          |
-| 500                          | Execution saving enabled, invalid trigger configuration or credential, an unexpected error, or a workflow that never answered.                                                                            |
+| Status                       | When                                                                                                                                                                                                                                                                                   |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 200 `{"status":"accepted"}`  | Async invocation accepted, Respond: Immediately.                                                                                                                                                                                                                                       |
+| 200 `{"status":"duplicate"}` | Async delivery already completed: not run again.                                                                                                                                                                                                                                       |
+| 202                          | Gateway event received (`{"status":"received"}`), or already received (`{"status":"duplicate"}`).                                                                                                                                                                                      |
+| 400                          | Not a POST, not `application/json`, any Content-Encoding, wrong body shape (`body.shape`, including a body that does not match the claimed mode), malformed or undecryptable envelope, wrapper binding or freshness failure, replayed envelope nonce, `data` not in the format.        |
+| 401                          | Missing or invalid token: signature, `kid` absent after a fresh JWKS fetch, `typ`, `alg`, issuer, audience, expiry, body hash, Webhook-Id mismatch, result ticket, and `token.mode` (the signed `mode` claim is missing, not a string, or not `async`/`sync`; event tokens ignore it). |
+| 403                          | Wrong service, sender not allowed, event purpose not accepted.                                                                                                                                                                                                                         |
+| 409                          | Envelope sealed before the trigger's replay store started (restart rule), or a completed sync call delivered again.                                                                                                                                                                    |
+| 413                          | Body over 1 MiB, or `data` over 524 288 characters or 393 216 bytes.                                                                                                                                                                                                                   |
+| 429                          | Sender over its rate limit.                                                                                                                                                                                                                                                            |
+| 503                          | Gateway JWKS unreachable or its refetch throttled, the same delivery still in flight, or a replay store is full.                                                                                                                                                                       |
+| 500                          | Execution saving enabled, invalid trigger configuration or credential, an unexpected error, or a workflow that never answered.                                                                                                                                                         |
 
-Refusal bodies are constant (`{"status":"rejected"}`, `{"status":"unavailable"}`
-or `{"status":"error"}`). Logs carry a reason code (such as `token.body_hash`,
+The node is stricter than SDK v0.2.0: a delivery token without a `mode` claim
+is refused with 401 `token.mode`; there is no fallback for older gateways.
+Sync invocations always use n8n's `responseNode` mode. Refusal bodies are
+constant (`{"status":"rejected"}`, `{"status":"unavailable"}` or
+`{"status":"error"}`). Logs carry a reason code (such as `token.body_hash`,
 `authz.sender`, `replay.in_flight`) and, once the token verified, the webhook id.
 
 ### Replay, retries and restarts
@@ -88,7 +91,8 @@ or `{"status":"error"}`). Logs carry a reason code (such as `token.body_hash`,
 
 ## Konsulin Gateway
 
-Every operation but Signed Request and Create Listing takes the item's **Reply Handle** (default
+Every operation but Signed Request, Create Listing, Update Listing, Get Listing
+and List My Listings takes the item's **Reply Handle** (default
 `{{ $json.konsulin.reply }}`; after nodes that replace the item, use
 `{{ $('Konsulin Trigger').item.json.konsulin.reply }}`). A handle another
 credential sealed, or one that was altered, is refused (`reply.invalid`).
@@ -156,27 +160,71 @@ anything is sent.
 
 | Parameter       | Meaning                                                                                                                                                                                                                                                                      |
 | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name            | Required, not empty. Unique among your party's active listings.                                                                                                                                                                                                              |
+| Name            | Required, not empty. Names are unique only among non-retired listings.                                                                                                                                                                                                       |
 | Description     | Optional; empty sends none.                                                                                                                                                                                                                                                  |
 | Endpoint URL    | Required: where buyers communicate with you after authorization. An absolute `https` URL (path and query allowed), no user info, no fragment, at most 2048 characters.                                                                                                       |
 | Price           | Required: a whole number of at least 0 in minor units of the currency. `0` is a free listing: purchases complete without a payment provider. From an expression, digits only (no decimals, signs, exponents or currency symbols).                                            |
 | Invocation      | `commodity` (default): direct channel only. `webhook`: invoked through the gateway's webhooks.                                                                                                                                                                               |
+| Mode            | Required for `webhook` and shown only then: `sync` or `async`; never sent for `commodity`. Missing or invalid is refused locally (`listing.mode`).                                                                                                                           |
+| Billing         | `one_time` (default), `per_use` or `subscription`; always sent.                                                                                                                                                                                                              |
+| Period          | Required for `subscription`, and shown only then: `month`, `quarter` or `year`; not sent otherwise.                                                                                                                                                                          |
+| Quota           | Optional positive whole number for `subscription` only; 0 or empty leaves it unset; refused locally with Metering `provider`.                                                                                                                                                |
 | Price Scope     | `party` (default), or `user`: priced per user, so each payment must name a customer reference.                                                                                                                                                                               |
 | Metering        | `gateway` (default): the gateway keeps entitlement, and a paid purchase grants lifetime access. `provider`: quota and expiry are left to your endpoint.                                                                                                                      |
 | Idempotency Key | 8 to 128 of `A-Z a-z 0-9 . _ : -`, the same on every retry; empty means a fresh key per item. A fixed per-item key (for example `{{ 'listing-' + $json.sku }}`) is sent again when the workflow reruns; the published contract does not say how long the gateway keeps keys. |
 
-Invocation, Price Scope and Metering are always sent, with the gateway's
-defaults unless changed. Outputs `{ listing_id, state }` (`state` is `active`).
+Invocation, Billing, Price Scope and Metering are always sent, with the
+gateway's defaults unless changed. Outputs `{ listing_id, state }` (`state` is
+`active`).
 
-| Answer           | Error                                                                               |
-| ---------------- | ----------------------------------------------------------------------------------- |
-| 400              | The gateway refused the listing as invalid.                                         |
-| 401              | The gateway refused the party token: check the credential's signing key and Key ID. |
-| 409 `GW-PAY-008` | A listing with this name already exists among your party's active listings.         |
-| other 409        | The gateway refused the listing with a conflict.                                    |
+### Update Listing
 
-Each carries the HTTP status and the gateway code; other answers are reported
-as for Signed Request.
+`PATCH /v1/listings/{id}` for a listing your party owns, through the Signed
+Request path; an Idempotency Key is required. **Update Fields** holds only the
+mutable fields set in the item: `description`, `endpoint_url`, `price`, `mode`
+(webhook listings only, while paused), `quota` (subscription listings) and
+`state` (`active` to `paused` or back; `active`/`paused` to `retired`, which is
+final). The patch must be non-empty; immutable or unknown fields and an empty
+patch are refused (`400 GW-PAY-006`). The same key with a different body is
+refused (`422`), an in-flight duplicate with `409 GW-API-002`. Outputs the full
+updated owner row. By Name resolves the single non-retired match; a
+retired-only match is refused locally (`listing.retired`).
+
+### Get Listing
+
+Outputs the owner row selected **By ID** (`GET /v1/listings/{id}`) or **By
+Name** (`GET /v1/listings/mine?name=...`). The owner row carries `listing_id`,
+`provider_party_id`, `name`, `description`, `endpoint_url`, `price`,
+`currency`, `state`, `invocation`, `price_scope`, `metering`, `mode`, `billing`,
+`period`, `quota` and `pending_deliveries`. By Name takes the single
+non-retired match; when only retired matches exist it returns the newest
+(largest `listing_id`); no match is refused locally with the same sentence as
+a 404.
+
+### List My Listings
+
+`GET /v1/listings/mine`, optionally filtered by an exact **Name Filter**
+(`?name=`), outputs the owner rows in every state. Each listing becomes one
+n8n item; an empty list outputs no items. Names are unique only among
+non-retired listings.
+
+### Listing refusals
+
+Listing operations keep the HTTP status and gateway code; the gateway's own
+message is never shown. Each status with its own sentence:
+
+| Answer           | Error                                                                                                                                     |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| 400              | The gateway refused the listing as invalid (`GW-PAY-006` for immutable/unknown fields or an empty patch); mode changes only while paused. |
+| 401              | The gateway refused the party token: check the credential's signing key and Key ID.                                                       |
+| 403              | The gateway refused the listing request: this party is not active.                                                                        |
+| 404 `GW-PAY-005` | Unknown listing, or it is not owned by this party.                                                                                        |
+| 409 `GW-PAY-008` | A listing with this name already exists among your party's active listings.                                                               |
+| 409 `GW-API-002` | The same request with this Idempotency Key is still in progress.                                                                          |
+| 422              | This Idempotency Key was already used with a different request.                                                                           |
+| other 409        | The gateway refused the listing with a conflict.                                                                                          |
+
+Other answers are reported as for Signed Request.
 
 ### Errors
 
