@@ -16,12 +16,15 @@ function nothingToRegister(): Promise<boolean> {
 }
 
 /**
- * Konsulin Trigger: accepts gateway-routed async or sync invocations, or
- * gateway events, verifies and authorizes them locally, dedupes, decrypts
- * and emits one item. The webhook answers in `onReceived` mode for async
- * invocations answered immediately and for events; otherwise the
- * workflow answers through the Konsulin Gateway node (`responseNode`),
- * and a workflow that never answers gets the static 500.
+ * Konsulin Trigger: accepts gateway-routed invocations (async or sync by
+ * the signed mode claim) or gateway events, verifies and authorizes them
+ * locally, dedupes, decrypts and emits one item. Invocations always use
+ * n8n's `responseNode` mode: a sync invocation is answered by the workflow
+ * through the Konsulin Gateway node, and so is a deferred async one; an
+ * async invocation with Respond Immediately is answered 200 by the trigger
+ * itself, and a workflow that never answers a deferred delivery gets the
+ * static 500. Gateway events use `onReceived` and are answered 202 once
+ * verified.
  */
 export class KonsulinTrigger implements INodeType {
   description: INodeTypeDescription = {
@@ -30,7 +33,7 @@ export class KonsulinTrigger implements INodeType {
     icon: { light: 'file:konsulin.svg', dark: 'file:konsulin.dark.svg' },
     group: ['trigger'],
     version: 1,
-    subtitle: '={{$parameter["accept"]}}',
+    subtitle: '={{$parameter["kind"]}}',
     description: 'Receive verified deliveries and events from the Konsulin gateway',
     defaults: { name: 'Konsulin Trigger' },
     inputs: [],
@@ -43,8 +46,7 @@ export class KonsulinTrigger implements INodeType {
         name: 'default',
         httpMethod: 'POST',
         path: 'konsulin',
-        responseMode:
-          '={{$parameter["accept"] === "event" || ($parameter["accept"] === "async" && $parameter["respond"] === "immediately") ? "onReceived" : "responseNode"}}',
+        responseMode: '={{$parameter["kind"] === "event" ? "onReceived" : "responseNode"}}',
         // Static fallback for a workflow that never answers: retryable, never a hidden 2xx.
         responseCode: '={{500}}',
         // Whatever happens, n8n itself never echoes item data to the caller.

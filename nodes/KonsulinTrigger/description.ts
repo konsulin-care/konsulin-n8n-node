@@ -8,7 +8,7 @@ import type { INodeProperties } from 'n8n-workflow';
 import { EVENT_PURPOSES } from '../../lib/tokens/kinds';
 
 /** Shown for every mode except gateway events. */
-const INVOCATIONS_ONLY = { hide: { accept: ['event'] } };
+const INVOCATIONS_ONLY = { hide: { kind: ['event'] } };
 
 /** The four gateway event purposes (lib/tokens EVENT_PURPOSES), named for the form. */
 const PURPOSE_OPTIONS = [
@@ -35,24 +35,14 @@ export const triggerProperties: INodeProperties[] = [
     default: '',
   },
   {
-    displayName: 'Accept',
-    name: 'accept',
+    displayName: 'Kind',
+    name: 'kind',
     type: 'options',
     options: [
       {
-        name: 'Async Invocation',
-        value: 'async',
-        description: 'A sealed envelope; the result is sent back through the gateway later',
-      },
-      {
-        name: 'Sync Invocation',
-        value: 'sync',
-        description: 'A sealed envelope answered in the HTTP response',
-      },
-      {
-        name: 'Async or Sync Invocation',
-        value: 'both',
-        description: 'Either shape; the workflow always answers',
+        name: 'Invocation',
+        value: 'invocation',
+        description: 'A sealed envelope; the signed mode claim says async or sync',
       },
       {
         name: 'Gateway Event',
@@ -60,7 +50,7 @@ export const triggerProperties: INodeProperties[] = [
         description: 'A signed gateway notification, passed through once verified',
       },
     ],
-    default: 'async',
+    default: 'invocation',
   },
   {
     displayName:
@@ -68,7 +58,7 @@ export const triggerProperties: INodeProperties[] = [
     name: 'syncNotice',
     type: 'notice',
     default: '',
-    displayOptions: { show: { accept: ['sync', 'both'] } },
+    displayOptions: { show: { kind: ['invocation'] } },
   },
   {
     displayName: 'Service',
@@ -99,7 +89,7 @@ export const triggerProperties: INodeProperties[] = [
     default: '',
     placeholder: 'pty-test-caller',
     description: 'Party IDs allowed to invoke, separated by commas or line breaks',
-    displayOptions: { show: { senderPolicy: ['allowlist'] }, hide: { accept: ['event'] } },
+    displayOptions: { show: { senderPolicy: ['allowlist'] }, hide: { kind: ['event'] } },
   },
   {
     displayName: 'Max Requests per Sender per Minute',
@@ -127,7 +117,9 @@ export const triggerProperties: INodeProperties[] = [
       },
     ],
     default: 'immediately',
-    displayOptions: { show: { accept: ['async'] } },
+    description:
+      'Applies to async deliveries only; sync deliveries are always answered by the workflow',
+    displayOptions: { show: { kind: ['invocation'] } },
   },
   {
     displayName: 'Max Envelope Age (Seconds)',
@@ -161,6 +153,6 @@ export const triggerProperties: INodeProperties[] = [
     options: PURPOSE_OPTIONS,
     default: [...EVENT_PURPOSES],
     description: 'The gateway events this trigger accepts; any other purpose gets 403',
-    displayOptions: { show: { accept: ['event'] } },
+    displayOptions: { show: { kind: ['event'] } },
   },
 ];

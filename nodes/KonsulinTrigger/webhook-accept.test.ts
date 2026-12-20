@@ -99,7 +99,7 @@ describe('Konsulin Trigger webhook: answered by the workflow', () => {
   });
 
   it('defers a sync invocation with a reply deadline 13 s after arrival', async () => {
-    harness.parameters['accept'] = 'sync';
+    harness.parameters['kind'] = 'invocation';
     const run = await harness.run(harness.delivery({ mode: 'sync' }));
     expect(run.result.noWebhookResponse).toBeUndefined();
     expect(run.response.headersSent).toBe(false);
@@ -110,11 +110,16 @@ describe('Konsulin Trigger webhook: answered by the workflow', () => {
     expect(context.respond).toBe('node');
   });
 
-  it('defers both shapes on a both trigger', async () => {
-    harness.parameters['accept'] = 'both';
-    const run = await harness.run(harness.delivery({ webhookId: 'wh-both-async' }));
-    expect(run.result.noWebhookResponse).toBeUndefined();
+  it('defers async and sync invocations in node mode', async () => {
+    harness.parameters['kind'] = 'invocation';
+    harness.parameters['respond'] = 'node';
+    const async = await harness.run(harness.delivery({ webhookId: 'wh-both-async' }));
+    expect(async.result.noWebhookResponse).toBeUndefined();
+    expect(async.response.headersSent).toBe(false);
+    expect(emittedItem(async).json['konsulin']).toMatchObject({ mode: 'async' });
     const sync = await harness.run(harness.delivery({ mode: 'sync', webhookId: 'wh-both-sync' }));
+    expect(sync.result.noWebhookResponse).toBeUndefined();
+    expect(sync.response.headersSent).toBe(false);
     expect(emittedItem(sync).json['konsulin']).toMatchObject({ mode: 'sync' });
   });
 });
@@ -141,7 +146,7 @@ describe('Konsulin Trigger webhook: data formats', () => {
 
 describe('Konsulin Trigger webhook: gateway events', () => {
   it('answers 202 received and emits the verified event', async () => {
-    harness.parameters['accept'] = 'event';
+    harness.parameters['kind'] = 'event';
     const run = await harness.run(harness.event());
     expect(run.response.statusCode).toBe(202);
     expect(run.response.text).toBe('{"status":"received"}');
