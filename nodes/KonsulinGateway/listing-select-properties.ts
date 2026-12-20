@@ -38,4 +38,12 @@ export const listingSelectProperties: INodeProperties[] = [
     description: 'The exact name of the listing to look up',
     displayOptions: { show: { operation: LISTING_LOOKUP_OPERATIONS, listingSelector: ['name'] } },
   },
+  {
+    displayName: 'Name Filter',
+    name: 'listingFilterName',
+    type: 'string',
+    default: '',
+    description: 'Optional exact name filter; leave empty to list every listing',
+    displayOptions: { show: { operation: ['listMyListings'] } },
+  },
 ];

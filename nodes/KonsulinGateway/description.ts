@@ -63,6 +63,12 @@ const operation: INodeProperties = {
       action: 'Get a gateway listing',
       description: 'Get the owner row of a listing by ID or by exact name',
     },
+    {
+      name: 'List My Listings',
+      value: 'listMyListings',
+      action: 'List my listings',
+      description: 'List the listings owned by this party in every state',
+    },
   ],
   default: 'sendResult',
 };
