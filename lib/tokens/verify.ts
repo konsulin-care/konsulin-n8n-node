@@ -10,6 +10,7 @@ import type { KeyObject } from 'node:crypto';
 import { encodeBase64Url } from '../encoding/base64';
 import { timingSafeEqualString } from '../encoding/compare';
 import { ownMember } from '../encoding/json';
+import type { JsonObject } from '../encoding/json';
 import { attempt } from '../errors';
 import { parseCompactJws } from '../jws/compact';
 import { verifyEd25519 } from '../jws/verify';
@@ -80,6 +81,14 @@ function bodyMatches(expected: string, body: Uint8Array | undefined): boolean {
   );
 }
 
+/** Reads the required `mode` claim of a delivery token; other kinds ignore it. */
+function deliveryMode(payload: JsonObject, kind: TokenKind): 'sync' | 'async' | undefined {
+  if (kind.typ !== 'ks-delivery+jwt') return undefined;
+  const value = ownMember(payload, 'mode');
+  if (value !== 'sync' && value !== 'async') throw new TokenError('token.mode');
+  return value;
+}
+
 /** The value checks, in order, on claims that already have their strict types. */
 function checkClaimValues(
   { iss, audiences, claims }: TypedClaims,
@@ -130,5 +139,10 @@ export async function verifyGatewayToken(
 
   const typed = readGatewayClaims(jws.payload, kind);
   checkClaimValues(typed, kind, input);
-  return Object.freeze({ ...typed.claims, aud: input.self });
+  const mode = deliveryMode(jws.payload, kind);
+  return Object.freeze({
+    ...typed.claims,
+    aud: input.self,
+    ...(mode === undefined ? {} : { mode }),
+  });
 }

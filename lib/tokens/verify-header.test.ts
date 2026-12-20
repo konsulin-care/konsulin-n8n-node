@@ -70,6 +70,7 @@ describe('verifyGatewayToken: golden SDK tokens', () => {
     expect(verified.listingId).toBe(claims['listing_id']);
     expect(verified.userRef).toBe(claims['user_ref']);
     expect(verified.paymentId).toBe(claims['payment_id']);
+    if (typ === 'ks-delivery+jwt') expect(verified.mode).toBe(claims['mode']);
     expect(Object.isFrozen(verified)).toBe(true);
   });
 });
@@ -114,6 +115,7 @@ describe('verifyGatewayToken: header, key and signature', () => {
       exp: NOW + 300,
       bodySha256: deliveryClaims(body)['body_sha256'],
       service: SERVICE,
+      mode: 'async',
     });
     expect(Object.keys(verified)).not.toContain('listingId');
     expect(gateway.asked.at(-1)).toBe(gateway.kid);
