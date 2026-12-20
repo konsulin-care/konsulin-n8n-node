@@ -79,13 +79,16 @@ describe('Konsulin Gateway description', () => {
 });
 
 describe('Konsulin Gateway operations', () => {
-  it('offers Respond, Seal Result, Send Result, Signed Request and Create Listing', () => {
+  it('offers Respond, Seal Result, Send Result, Signed Request and the listing operations', () => {
     expect(optionValues('operation')).toEqual([
       'respond',
       'sealResult',
       'sendResult',
       'signedRequest',
       'createListing',
+      'getListing',
+      'listMyListings',
+      'updateListing',
     ]);
     for (const option of options('operation')) {
       expect(option.action, String(option.value)).toMatch(/\S/);
