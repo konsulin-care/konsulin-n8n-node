@@ -21,6 +21,7 @@ const SDK_FILES = [
   'sdk-v0.1.1/ks-party.json',
   'sdk-v0.1.1/ks-result.json',
   'sdk-v0.1.1/testonly-party-private.key',
+  'sdk-v0.2.0/ks-delivery.json',
 ];
 
 interface Entry {

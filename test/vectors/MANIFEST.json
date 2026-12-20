@@ -10,6 +10,7 @@
     "sdk-v0.1.1/ks-event-service-result.json": "2e2815cedcdb544cc116cbc0e63f455fac43338b3a29a6e32794f86588e8b72a",
     "sdk-v0.1.1/ks-party.json": "6a8aa51c266423c64c39283bd77af820a6389ebc79bfb8ef8c59aa33235e6d3d",
     "sdk-v0.1.1/ks-result.json": "e221edeace7669e0a8ff527501c843a314d839a90ccf024ffd0ac1e1be186658",
-    "sdk-v0.1.1/testonly-party-private.key": "5a7a0762f09c032d40420d44dabfdc00c750acc58f70c93fdd3892c86452fcd5"
+    "sdk-v0.1.1/testonly-party-private.key": "5a7a0762f09c032d40420d44dabfdc00c750acc58f70c93fdd3892c86452fcd5",
+    "sdk-v0.2.0/ks-delivery.json": "beb4cf905c54af5d4bfe9cc55d7a23bc88a896764d9ee18f6103d29ab1c08e89"
   }
 }
