@@ -96,9 +96,10 @@ export class ActionError extends KonsulinError {
 }
 
 /**
- * The gateway refused a Create Listing request with 400, 401 or 409. Like
- * its parent it carries the status and gateway code only; the node gives
- * it a constant sentence per status (and per code for a duplicate name).
+ * The gateway refused a listing request with 400, 401, 403, 404, 409 or
+ * 422. Like its parent it carries the status and gateway code only; the
+ * node gives it a constant sentence per status (and per code for a
+ * duplicate name).
  */
 export class ListingRefusedError extends GatewayRequestError {}
 
@@ -108,10 +109,17 @@ function listingMessage(error: ListingRefusedError): string {
   if (error.status === 401) {
     return "The gateway refused the party token; check the credential's signing key and Key ID";
   }
+  if (error.status === 403) {
+    return 'The gateway refused the listing request: this party is not active';
+  }
+  if (error.status === 404) return 'No listing with this ID belongs to this party';
+  if (error.status === 422) {
+    return 'This Idempotency Key was already used with a different request';
+  }
   if (error.gatewayCode === 'GW-PAY-008') {
     return "A listing with this name already exists among this party's active listings";
   }
-  return 'The gateway refused the listing with a conflict';
+  return 'The same request is still in progress';
 }
 
 /** Sentences for lib reason codes that workflow builders meet most. */

@@ -13,7 +13,7 @@ const PRINTABLE_ASCII = /^[\x21-\x7e]+$/;
 /** A price typed as text: digits only, at most 15 (always a safe integer). */
 const PRICE_DIGITS = /^[0-9]{1,15}$/;
 /** Statuses with their own listing sentence. */
-export const LISTING_STATUSES: ReadonlySet<number> = new Set([400, 401, 409]);
+export const LISTING_STATUSES: ReadonlySet<number> = new Set([400, 401, 403, 404, 409, 422]);
 
 /** One choice parameter: parameter name, body member, reason code, allowed values, default. */
 type Choice = readonly [string, string, ActionErrorCode, readonly string[], string];
