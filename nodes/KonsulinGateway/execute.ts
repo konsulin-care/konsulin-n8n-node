@@ -22,6 +22,7 @@ import { respond } from './operations/respond';
 import { sealResult } from './operations/seal-result';
 import { sendResult } from './operations/send-result';
 import { signedRequestOperation } from './operations/signed-request';
+import { updateListingOperation } from './operations/update-listing';
 
 /** The parts of the n8n execute context the node uses. */
 export type GatewayContext = Pick<
@@ -74,6 +75,7 @@ const OPERATIONS: ReadonlyMap<unknown, Operation> = new Map<unknown, Operation>(
   ['createListing', createListingOperation],
   ['getListing', getListingOperation],
   ['listMyListings', listMyListingsOperation],
+  ['updateListing', updateListingOperation],
 ]);
 
 const DEFAULT_DEPS: GatewayNodeDeps = { now: () => Date.now(), sleep };

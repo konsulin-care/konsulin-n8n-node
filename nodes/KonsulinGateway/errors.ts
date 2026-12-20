@@ -47,6 +47,9 @@ export type ActionErrorCode =
   | 'listing.billing'
   | 'listing.period'
   | 'listing.quota'
+  | 'listing.state'
+  | 'listing.retired'
+  | 'listing.update_empty'
   | 'listing.response';
 
 const ACTION_MESSAGES: Readonly<Record<ActionErrorCode, string>> = {
@@ -82,6 +85,9 @@ const ACTION_MESSAGES: Readonly<Record<ActionErrorCode, string>> = {
   'listing.billing': 'Billing must be one_time, per_use or subscription',
   'listing.period': 'Period must be month, quarter or year',
   'listing.quota': 'Quota must be a positive whole number, or empty, and requires gateway metering',
+  'listing.state': 'State must be active, paused or retired',
+  'listing.retired': 'The listing is retired and cannot be updated',
+  'listing.update_empty': 'Set at least one field to update',
   'listing.response': 'The gateway answer holds no listing_id and state',
 };
 
@@ -105,7 +111,10 @@ export class ListingRefusedError extends GatewayRequestError {}
 
 /** The sentence for a refused listing. */
 function listingMessage(error: ListingRefusedError): string {
-  if (error.status === 400) return 'The gateway refused the listing as invalid';
+  if (error.status === 400) {
+    if (error.gatewayCode === 'GW-REQ-001') return 'The gateway refused the listing as invalid';
+    return 'The gateway refused the listing as invalid; mode changes only while paused';
+  }
   if (error.status === 401) {
     return "The gateway refused the party token; check the credential's signing key and Key ID";
   }
