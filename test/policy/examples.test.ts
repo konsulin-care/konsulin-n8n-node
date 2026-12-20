@@ -133,6 +133,11 @@ describe.each(EXAMPLES)('examples/%s', (name) => {
     expect(kind).toBe(name === 'gateway-events.json' ? 'event' : 'invocation');
   });
 
+  it('carries no legacy accept parameter on its trigger', () => {
+    const trigger = example(name).nodes[0] ?? {};
+    expect(Object.hasOwn(parametersOf(trigger), 'accept')).toBe(false);
+  });
+
   it('allows only placeholder senders and the placeholder service', () => {
     const trigger = example(name).nodes[0] ?? {};
     const parameters = parametersOf(trigger);

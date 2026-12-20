@@ -4,7 +4,6 @@
     {
       "parameters": {
         "kind": "invocation",
-        "accept": "async",
         "service": "svc-test",
         "senderPolicy": "allowlist",
         "senders": "pty-test-caller",

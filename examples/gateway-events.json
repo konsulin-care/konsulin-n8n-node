@@ -4,7 +4,6 @@
     {
       "parameters": {
         "kind": "event",
-        "accept": "event",
         "eventPurposes": ["service-receipt", "service-result"]
       },
       "id": "00000000-0000-4000-8000-000000000031",
