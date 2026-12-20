@@ -217,7 +217,7 @@ describe('Create Listing: gateway refusals', () => {
   it('reports another 409 as a conflict', async () => {
     harness.mock.inject({ path: '/v1/listings' }, [gatewayErrorFault(409, 'GW-OTHER-001')]);
     const error = await rejectionOf(harness.run(), NodeApiError);
-    expect(error.message).toBe('The gateway refused the listing with a conflict');
+    expect(error.message).toBe('The same request is still in progress');
     expect(error.description).toBe('Reason: gateway.request; gateway code GW-OTHER-001');
   });
 
@@ -244,7 +244,9 @@ describe('Create Listing: gateway refusals', () => {
   it('reports other statuses as Signed Request does', async () => {
     harness.mock.inject({ path: '/v1/listings' }, [gatewayErrorFault(403, 'GW-AUTH-002')]);
     const error = await rejectionOf(harness.run(), NodeApiError);
-    expect(error.message).toBe('The gateway refused the request with status 403');
+    expect(error.message).toBe('The gateway refused the listing request: this party is not active');
+    expect(error.httpCode).toBe('403');
+    expect(error.description).toBe('Reason: gateway.request; gateway code GW-AUTH-002');
   });
 
   it.each([
