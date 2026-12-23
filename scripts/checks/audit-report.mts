@@ -134,6 +134,30 @@ export function readAuditReport(report: unknown): { advisories: Advisory[]; prob
   return { advisories: [...advisories.values()], problems };
 }
 
+/**
+ * Every package name in an `npm ls --json` tree mapped to the versions
+ * installed for it (the root itself excluded). Fails closed on garbage.
+ */
+export function installedVersions(tree: unknown): Map<string, Set<string>> {
+  const versions = new Map<string, Set<string>>();
+  const walk = (node: unknown): void => {
+    if (!isRecord(node)) throw new CheckError('unexpected npm ls output');
+    const dependencies = node['dependencies'] ?? {};
+    if (!isRecord(dependencies)) throw new CheckError('unexpected npm ls output');
+    for (const [name, child] of Object.entries(dependencies)) {
+      if (!isRecord(child) || typeof child['version'] !== 'string') {
+        throw new CheckError('unexpected npm ls output');
+      }
+      const seen = versions.get(name) ?? new Set<string>();
+      seen.add(child['version']);
+      versions.set(name, seen);
+      walk(child);
+    }
+  };
+  walk(tree);
+  return versions;
+}
+
 /** Every package name in an `npm ls --json` tree (the root itself excluded). */
 export function runtimePackages(tree: unknown): Set<string> {
   const names = new Set<string>();

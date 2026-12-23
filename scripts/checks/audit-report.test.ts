@@ -9,7 +9,7 @@ import {
   vulnerability,
   zodEntries,
 } from '../../test/helpers/audit-fixtures';
-import { readAuditReport, runtimePackages } from './audit-report.mts';
+import { installedVersions, readAuditReport, runtimePackages } from './audit-report.mts';
 import { CheckError } from './io.mts';
 
 describe('readAuditReport', () => {
@@ -62,6 +62,31 @@ describe('readAuditReport', () => {
     ]) {
       expect(() => readAuditReport(output), JSON.stringify(output)).toThrow(CheckError);
     }
+  });
+});
+
+describe('installedVersions', () => {
+  it('collects every installed version per package across the tree', () => {
+    const tree = {
+      name: 'n8n-nodes-konsulin',
+      dependencies: {
+        a: {
+          version: '1.0.0',
+          dependencies: { zod: { version: '3.0.0' } },
+        },
+        b: { version: '2.0.0', dependencies: { zod: { version: '4.6.7' } } },
+      },
+    };
+    const versions = installedVersions(tree);
+    expect([...(versions.get('zod') ?? [])].sort()).toEqual(['3.0.0', '4.6.7']);
+    expect(versions.get('a')).toEqual(new Set(['1.0.0']));
+  });
+
+  it('is empty for a root-only tree and fails closed on garbage', () => {
+    expect(installedVersions({ name: 'n8n-nodes-konsulin', version: '0.1.0' }).size).toBe(0);
+    expect(() => installedVersions([])).toThrow(CheckError);
+    expect(() => installedVersions({ dependencies: { a: 'x' } })).toThrow(CheckError);
+    expect(() => installedVersions({ dependencies: { a: {} } })).toThrow(CheckError);
   });
 });
 

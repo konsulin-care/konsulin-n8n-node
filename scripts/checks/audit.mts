@@ -2,17 +2,18 @@
  * `qc --audit`: npm audit over the whole dependency tree, gated at high.
  *
  * A high or critical advisory passes only when audit-allowlist.json has an
- * unexpired entry for the same GHSA id and package that lists exactly the
- * dependency paths npm reports, and the package is absent from the runtime
- * tree. Stale entries and stale paths fail too, so the allowlist cannot rot.
- * Moderate and lower advisories are printed as warnings only.
+ * entry for the same GHSA id and package that lists exactly the dependency
+ * paths npm reports and the exact versions installed, and the package is
+ * absent from the runtime tree. Stale entries, stale paths and version
+ * mismatches fail too, so the allowlist cannot rot. Moderate and lower
+ * advisories are printed as warnings only.
  */
 import { lstatSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { parseAllowlist } from './audit-allowlist.mts';
 import type { AllowlistEntry } from './audit-allowlist.mts';
-import { isGated, readAuditReport, runtimePackages } from './audit-report.mts';
+import { installedVersions, isGated, readAuditReport, runtimePackages } from './audit-report.mts';
 import type { Advisory } from './audit-report.mts';
 import { CheckError, reportErrors } from './io.mts';
 import type { CheckIo, ExecResult } from './io.mts';
@@ -27,11 +28,12 @@ export interface AuditEvaluation {
   covered: string[];
 }
 
-/** Compares the current advisories with the allowlist and the runtime tree. */
+/** Compares the current advisories with the allowlist and the installed tree. */
 export function evaluateAudit(
   advisories: readonly Advisory[],
   entries: readonly AllowlistEntry[],
   runtime: ReadonlySet<string>,
+  installed: ReadonlyMap<string, ReadonlySet<string>>,
 ): AuditEvaluation {
   const result: AuditEvaluation = { errors: [], warnings: [], covered: [] };
   const gated = advisories.filter((advisory) => isGated(advisory.severity));
@@ -57,9 +59,21 @@ export function evaluateAudit(
       result.errors.push(`${id} in ${pkg}: path not allowlisted: ${path}`);
     for (const path of stale)
       result.errors.push(`${id} in ${pkg}: stale allowlisted path: ${path}`);
-    if (missing.length === 0 && stale.length === 0) {
+    const present = [...(installed.get(pkg) ?? [])].sort();
+    const unlisted = present.filter((version) => !entry.versions.includes(version));
+    const absent = entry.versions.filter((version) => !present.includes(version));
+    for (const version of unlisted)
+      result.errors.push(`${id} in ${pkg}: installed version ${version} is not allowlisted`);
+    for (const version of absent)
+      result.errors.push(`${id} in ${pkg}: stale allowlisted version ${version}`);
+    if (
+      missing.length === 0 &&
+      stale.length === 0 &&
+      unlisted.length === 0 &&
+      absent.length === 0
+    ) {
       result.covered.push(
-        `${id} in ${pkg} (${severity}, ${entry.scope} only, allowlisted until ${entry.expires})`,
+        `${id} in ${pkg} (${severity}, ${entry.scope} only, versions ${entry.versions.join(', ')})`,
       );
     }
   }
@@ -102,7 +116,6 @@ export function main(args: readonly string[], io: CheckIo): number {
     return 2;
   }
   return reportErrors('audit', io, () => {
-    const today = io.now().toISOString().slice(0, 10);
     // Explicit includes so an inherited omit=dev setting cannot shrink the tree.
     const audit = io.exec('npm', [
       'audit',
@@ -116,8 +129,11 @@ export function main(args: readonly string[], io: CheckIo): number {
     const ls = io.exec('npm', ['ls', '--omit=dev', '--all', '--json']);
     if (ls.status !== 0) throw new CheckError('npm ls --omit=dev failed');
     const runtime = runtimePackages(parseJsonOutput(ls, 'npm ls'));
-    const allowlist = parseAllowlist(readAllowlistText(io.cwd), today);
-    const evaluation = evaluateAudit(report.advisories, allowlist.entries, runtime);
+    const all = io.exec('npm', ['ls', '--all', '--json']);
+    if (all.status !== 0) throw new CheckError('npm ls --all failed');
+    const installed = installedVersions(parseJsonOutput(all, 'npm ls'));
+    const allowlist = parseAllowlist(readAllowlistText(io.cwd));
+    const evaluation = evaluateAudit(report.advisories, allowlist.entries, runtime, installed);
 
     for (const warning of evaluation.warnings) io.out(`audit: warning: ${warning}`);
     for (const covered of evaluation.covered) io.out(`audit: allowlisted: ${covered}`);
