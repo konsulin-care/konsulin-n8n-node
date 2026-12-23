@@ -197,8 +197,8 @@ describe('audit-allowlist.json', () => {
     const text = readRepoFile('audit-allowlist.json');
     const entries = JSON.parse(text) as Record<string, unknown>[];
     expect(parseAllowlist(text).problems).toEqual([]);
-    expect(entries).toHaveLength(1);
-    expect(entries[0]).toMatchObject({
+    expect(entries.every((entry) => entry['scope'] === 'dev')).toBe(true);
+    expect(entries.find((entry) => entry['id'] === ZOD_GHSA)).toMatchObject({
       id: ZOD_GHSA,
       package: 'zod',
       versions: ZOD_VERSIONS,

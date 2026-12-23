@@ -82,11 +82,12 @@ describe('installedVersions', () => {
     expect(versions.get('a')).toEqual(new Set(['1.0.0']));
   });
 
-  it('is empty for a root-only tree and fails closed on garbage', () => {
+  it('skips uninstalled optional peers and fails closed on garbage', () => {
     expect(installedVersions({ name: 'n8n-nodes-konsulin', version: '0.1.0' }).size).toBe(0);
+    expect(installedVersions({ dependencies: { a: {} } }).size).toBe(0);
     expect(() => installedVersions([])).toThrow(CheckError);
     expect(() => installedVersions({ dependencies: { a: 'x' } })).toThrow(CheckError);
-    expect(() => installedVersions({ dependencies: { a: {} } })).toThrow(CheckError);
+    expect(() => installedVersions({ dependencies: { a: { dev: true } } })).toThrow(CheckError);
   });
 });
 
