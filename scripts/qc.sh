@@ -34,7 +34,8 @@ Default checks:
   --secrets    gitleaks (staged changes, pushed commits, or full history plus
                work tree; always redacted) and the forbidden-content check
   --audit      npm audit over the full tree, failing on high or critical
-               advisories not covered by an unexpired audit-allowlist.json entry
+               advisories not covered by an audit-allowlist.json entry matching
+               the reported paths and the installed versions they cover
   --test       vitest run with coverage thresholds
   --build      clean dist/, compile tsconfig.build.json, copy icons
   --pack       npm pack into a temp dir: only dist/ (.js, .svg), package.json,
