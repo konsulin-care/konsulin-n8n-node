@@ -1,24 +1,22 @@
 import { describe, expect, it } from 'vitest';
 
 import { ZOD_GHSA, zodEntry } from '../../test/helpers/audit-fixtures';
-import { MAX_ALLOWLIST_DAYS, parseAllowlist } from './audit-allowlist.mts';
+import * as allowlist from './audit-allowlist.mts';
+import { parseAllowlist } from './audit-allowlist.mts';
 
-const TODAY = '2026-12-01';
-
-function problemsOf(entries: unknown, today = TODAY): string[] {
-  return parseAllowlist(JSON.stringify(entries), today).problems;
+function problemsOf(entries: unknown): string[] {
+  return parseAllowlist(JSON.stringify(entries)).problems;
 }
 
 describe('parseAllowlist', () => {
-  it('accepts a well-formed, unexpired entry and returns it typed', () => {
-    const parsed = parseAllowlist(JSON.stringify([zodEntry()]), TODAY);
+  it('accepts a well-formed entry and returns it typed', () => {
+    const parsed = parseAllowlist(JSON.stringify([zodEntry()]));
     expect(parsed.problems).toEqual([]);
     expect(parsed.entries).toEqual([zodEntry()]);
-    expect(MAX_ALLOWLIST_DAYS).toBe(90);
   });
 
   it('accepts the committed zod entry with its versions and justification', () => {
-    const parsed = parseAllowlist(JSON.stringify([zodEntry()]), TODAY);
+    const parsed = parseAllowlist(JSON.stringify([zodEntry()]));
     expect(parsed.problems).toEqual([]);
     expect(parsed.entries[0]).toMatchObject({
       package: 'zod',
@@ -27,19 +25,13 @@ describe('parseAllowlist', () => {
     });
   });
 
-  it('accepts an empty allowlist and an entry on its expiry day', () => {
+  it('accepts an empty allowlist and has no expiry bound left to export', () => {
     expect(problemsOf([])).toEqual([]);
-    expect(problemsOf([zodEntry()], '2027-01-31')).toEqual([]);
-  });
-
-  it('fails an expired entry', () => {
-    expect(problemsOf([zodEntry()], '2027-02-01')).toEqual([
-      `entry 1 (${ZOD_GHSA}): expired on 2027-01-31; review it again or remove it`,
-    ]);
+    expect(Object.hasOwn(allowlist, 'MAX_ALLOWLIST_DAYS')).toBe(false);
   });
 
   it('rejects a file that is not a JSON array of objects', () => {
-    expect(parseAllowlist('{', TODAY).problems).toEqual(['audit-allowlist.json is not JSON']);
+    expect(parseAllowlist('{').problems).toEqual(['audit-allowlist.json is not JSON']);
     expect(problemsOf({ entries: [] })).toEqual(['audit-allowlist.json must be a JSON array']);
     expect(problemsOf(['x'])).toEqual(['entry 1: not an object']);
   });
@@ -91,18 +83,8 @@ describe('parseAllowlist', () => {
       { reason: 'dev only' },
       'reason must explain the exception (20+ characters)',
     ],
-    ['an impossible date', { expires: '2027-02-30' }, 'expires must be a YYYY-MM-DD date'],
-    [
-      'a reviewed date in the future',
-      { reviewed: '2026-12-02', expires: '2027-01-02' },
-      'reviewed is in the future',
-    ],
-    ['an expiry before review', { expires: '2026-11-28' }, 'expires must not be before reviewed'],
-    [
-      'an expiry over 90 days out',
-      { expires: '2027-02-28' },
-      'expires must be at most 90 days after reviewed',
-    ],
+    ['a legacy reviewed key', { reviewed: '2026-11-29' }, 'unexpected key reviewed'],
+    ['a legacy expires key', { expires: '2027-01-31' }, 'unexpected key expires'],
   ])('rejects %s', (_name, overrides, problem) => {
     const entry = zodEntry(overrides);
     for (const [key, value] of Object.entries(entry)) {
@@ -118,6 +100,6 @@ describe('parseAllowlist', () => {
   });
 
   it('returns no entries when any problem is found', () => {
-    expect(parseAllowlist(JSON.stringify([zodEntry(), { id: 'x' }]), TODAY).entries).toEqual([]);
+    expect(parseAllowlist(JSON.stringify([zodEntry(), { id: 'x' }])).entries).toEqual([]);
   });
 });

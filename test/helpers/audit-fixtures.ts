@@ -90,8 +90,6 @@ export function zodEntry(overrides: Record<string, unknown> = {}): Record<string
     scope: 'dev',
     justification: 'component_not_present',
     reason: 'Reachable only through the dev/peer dependency n8n-workflow; never shipped.',
-    expires: '2027-01-31',
-    reviewed: '2026-11-29',
     ...overrides,
   };
 }
