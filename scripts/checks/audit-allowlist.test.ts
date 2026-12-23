@@ -17,6 +17,16 @@ describe('parseAllowlist', () => {
     expect(MAX_ALLOWLIST_DAYS).toBe(90);
   });
 
+  it('accepts the committed zod entry with its versions and justification', () => {
+    const parsed = parseAllowlist(JSON.stringify([zodEntry()]), TODAY);
+    expect(parsed.problems).toEqual([]);
+    expect(parsed.entries[0]).toMatchObject({
+      package: 'zod',
+      versions: ['3.25.76'],
+      justification: 'component_not_present',
+    });
+  });
+
   it('accepts an empty allowlist and an entry on its expiry day', () => {
     expect(problemsOf([])).toEqual([]);
     expect(problemsOf([zodEntry()], '2027-01-31')).toEqual([]);
@@ -55,7 +65,27 @@ describe('parseAllowlist', () => {
       { paths: ['n8n-workflow>>zod'] },
       'path n8n-workflow>>zod has an invalid segment',
     ],
+    [
+      'empty versions',
+      { versions: [] },
+      'versions must be a non-empty array of unique exact versions',
+    ],
+    [
+      'duplicate versions',
+      { versions: ['3.25.76', '3.25.76'] },
+      'versions must be a non-empty array of unique exact versions',
+    ],
+    [
+      'a version range instead of an exact version',
+      { versions: ['^3.25.76'] },
+      'version ^3.25.76 is not an exact version',
+    ],
     ['a runtime scope', { scope: 'runtime' }, 'scope must be "dev"'],
+    [
+      'an unknown justification',
+      { justification: 'because-we-said-so' },
+      'justification must be one of component_not_present, vulnerable_code_not_present, vulnerable_code_not_in_execute_path, vulnerable_code_cannot_be_controlled_by_adversary, inline_mitigations_already_exist',
+    ],
     [
       'a short reason',
       { reason: 'dev only' },

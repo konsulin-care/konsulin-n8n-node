@@ -7,12 +7,10 @@
 export const ZOD_GHSA = 'GHSA-mrhx-c7xc-m3w5';
 
 /** The paths npm's effects graph yields for zod in this repository. */
-export const ZOD_PATHS = [
-  '@n8n/eslint-plugin-community-nodes>n8n-workflow>@n8n/expression-runtime>zod',
-  '@n8n/eslint-plugin-community-nodes>n8n-workflow>zod',
-  'n8n-workflow>@n8n/expression-runtime>zod',
-  'n8n-workflow>zod',
-];
+export const ZOD_PATHS = ['n8n-workflow>@n8n/expression-runtime>zod', 'n8n-workflow>zod'];
+
+/** The zod versions installed in this repository. */
+export const ZOD_VERSIONS = ['3.25.76'];
 
 /** An advisory object as it appears in a vulnerability's `via` list. */
 export function advisory(name: string, ghsa: string, severity: string): Record<string, unknown> {
@@ -67,14 +65,7 @@ export function zodEntries(severity = 'high'): Record<string, unknown>[] {
       ['@n8n/expression-runtime', 'n8n-workflow'],
     ),
     vulnerability('@n8n/expression-runtime', severity, false, ['zod'], ['n8n-workflow']),
-    vulnerability(
-      'n8n-workflow',
-      severity,
-      true,
-      ['@n8n/expression-runtime', 'zod'],
-      ['@n8n/eslint-plugin-community-nodes'],
-    ),
-    vulnerability('@n8n/eslint-plugin-community-nodes', severity, true, ['n8n-workflow'], []),
+    vulnerability('n8n-workflow', severity, true, ['@n8n/expression-runtime', 'zod'], []),
   ];
 }
 
@@ -94,8 +85,10 @@ export function zodEntry(overrides: Record<string, unknown> = {}): Record<string
   return {
     id: ZOD_GHSA,
     package: 'zod',
+    versions: [...ZOD_VERSIONS],
     paths: [...ZOD_PATHS],
     scope: 'dev',
+    justification: 'component_not_present',
     reason: 'Reachable only through the dev/peer dependency n8n-workflow; never shipped.',
     expires: '2027-01-31',
     reviewed: '2026-11-29',
