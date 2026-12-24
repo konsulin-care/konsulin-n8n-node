@@ -1,5 +1,27 @@
 {
   "finalize": {
     "maxPathsPerTask": 6
+  },
+  "implement": {
+    "tests": {
+      "scoped": [
+        {
+          "argv": [
+            "npx",
+            "vitest",
+            "run",
+            "{tests}"
+          ],
+          "scope": "files"
+        }
+      ],
+      "full": [
+        [
+          "npx",
+          "vitest",
+          "run"
+        ]
+      ]
+    }
   }
 }
