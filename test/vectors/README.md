@@ -45,6 +45,24 @@ tests; it protects nothing, and no gateway, party or deployment uses it.
 The SHA-256 of each golden file equals the hash in the SDK's own
 `testdata/golden/MANIFEST.json`.
 
+## SDK vectors (`sdk-v0.2.0/`)
+
+| Field                            | Value                                                                                       |
+| -------------------------------- | ------------------------------------------------------------------------------------------- |
+| Source module                    | `github.com/konsulin-care/gateway-sdk-go`                                                   |
+| Version                          | `v0.2.0`                                                                                    |
+| Origin commit                    | `4b82c2fa064a01dde163d5c466825cbfecc846db` (tag `refs/tags/v0.2.0`)                         |
+| Fetched                          | 2026-11-29, verified against sum.golang.org                                                 |
+| Generator                        | upstream SDK (golden files mirrored there from the gateway)                                 |
+| Upstream golden `gateway_commit` | `682ae06fef9dc89fc4c882a35bfe767e5ae1346e` (from the SDK's `testdata/golden/MANIFEST.json`) |
+
+Only `ks-delivery.json` is mirrored because it is the only golden file changed
+since `v0.1.1`; it now carries `"mode":"async"`.
+
+| File                          | Upstream path                      | Contents                               |
+| ----------------------------- | ---------------------------------- | -------------------------------------- |
+| `sdk-v0.2.0/ks-delivery.json` | `testdata/golden/ks-delivery.json` | `ks-delivery+jwt` with claims and body |
+
 ## RFC vectors (`rfc/`)
 
 Transcribed by hand on 2026-11-29 from the RFC text served at

@@ -27,7 +27,7 @@ function negativeCases(): [string, InvocationOptions, Record<string, unknown>][]
     ['wrong service', { token: { service: 'svc-test-other' } }, {}],
     ['sender not allowed', { token: { sub: OTHER } }, {}],
     ['rate limited', {}, { maxPerSenderPerMinute: 1 }],
-    ['wrong shape', { mode: 'sync' }, {}],
+    ['wrong shape', { mode: 'sync', token: { claims: { mode: 'async' } } }, {}],
     ['ticket of another webhook', { ticket: { webhookId: 'wh-test-other' } }, {}],
     ['unknown version', { wrapper: { v: 2 } }, {}],
     ['wrong sender in wrapper', { wrapper: { from: OTHER } }, {}],

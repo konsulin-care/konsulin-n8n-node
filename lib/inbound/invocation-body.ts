@@ -1,9 +1,8 @@
 /**
  * The invocation body shapes (gateway "Bound Envelope", transport
  * placement): async is `{"envelope": "<compact JWE>", "result_ticket":
- * "<jwt>"}`, sync is the compact JWE as a JSON string. Nothing in the
- * token tells them apart (C5), so the trigger configuration fixes the
- * mode and the shape must match it; `both` takes the mode from the shape.
+ * "<jwt>"}`, sync is the compact JWE as a JSON string. The verified
+ * `mode` claim fixes the expected shape and the body must match it.
  *
  * Unknown members of an async body are ignored, not refused: the body is
  * gateway data covered by the verified `body_sha256`, and the gateway SDK
@@ -12,7 +11,6 @@
  */
 import { isJsonObject, ownMember, parseJsonValue } from '../encoding/json';
 import { attempt } from '../errors';
-import type { AcceptMode } from './types';
 
 /** A parsed sync body. */
 export interface SyncBody {
@@ -49,16 +47,18 @@ function asyncBody(value: unknown): AsyncBody | undefined {
 
 /**
  * Parses an invocation body from the exact request bytes (strict UTF-8
- * JSON) in the shape the trigger accepts: async, sync, or either for
- * `both`. Undefined for anything else.
+ * JSON) in the shape of the verified delivery mode. Undefined for
+ * anything else.
  *
- * @param accept - the configured invocation mode
+ * @param mode - the claimed invocation mode
  */
 export function parseInvocationBody(
   body: Buffer,
-  accept: Exclude<AcceptMode, 'event'>,
+  mode: 'sync' | 'async',
 ): InvocationBody | undefined {
   const value = attempt(() => parseJsonValue(body));
-  if (accept !== 'async' && typeof value === 'string') return { mode: 'sync', envelope: value };
-  return accept === 'sync' ? undefined : asyncBody(value);
+  if (mode === 'sync') {
+    return typeof value === 'string' ? { mode: 'sync', envelope: value } : undefined;
+  }
+  return asyncBody(value);
 }

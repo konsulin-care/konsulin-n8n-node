@@ -31,6 +31,8 @@ export interface GatewayTokenClaims {
   readonly listingId?: string;
   readonly userRef?: string;
   readonly paymentId?: string;
+  /** Delivery tokens: the listing's claimed delivery mode. */
+  readonly mode?: 'sync' | 'async';
 }
 
 /** Typed claims before the value checks: `iss` and every `aud` entry still to check. */

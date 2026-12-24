@@ -17,6 +17,7 @@ export type TokenErrorCode =
   | 'token.purpose'
   | 'token.sub'
   | 'token.body_hash'
+  | 'token.mode'
   | 'token.webhook_id'
   | 'token.lifetime'
   | 'token.mint_input';
@@ -37,6 +38,7 @@ const MESSAGES: Readonly<Record<TokenErrorCode, string>> = {
   'token.purpose': 'token purpose is not allowed for its kind',
   'token.sub': 'token subject is not the expected one',
   'token.body_hash': 'token body hash does not match the body',
+  'token.mode': 'token mode is missing or not sync or async',
   'token.webhook_id': 'token webhook id is not the expected one',
   'token.lifetime': 'token lifetime must be an integer from 1 to 300 seconds',
   'token.mint_input': 'token cannot be minted from these inputs',

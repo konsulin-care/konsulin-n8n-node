@@ -59,9 +59,9 @@ describe('handleInbound: result ticket accepted', () => {
     expect(replyOf(outcome)).not.toHaveProperty('resultTicket');
   });
 
-  it('carries the ticket of an async body on a both trigger', async () => {
+  it('carries the ticket of an async body on the default invocation trigger', async () => {
     const ticket = harness.ticket();
-    const outcome = await harness.run(harness.invocation({ ticket }), { accept: 'both' });
+    const outcome = await harness.run(harness.invocation({ ticket }));
     expect(replyOf(outcome)).toMatchObject({ resultTicket: ticket });
   });
 });

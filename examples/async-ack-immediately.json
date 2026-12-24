@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "accept": "async",
+        "kind": "invocation",
         "service": "svc-test",
         "senderPolicy": "allowlist",
         "senders": "pty-test-caller",

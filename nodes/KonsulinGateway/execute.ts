@@ -16,10 +16,13 @@ import type { GatewayCredential } from '../shared/credential-config';
 import { httpRequestTransport } from '../shared/transport';
 import { ActionError, errorItemJson, toNodeError } from './errors';
 import { createListingOperation } from './operations/create-listing';
+import { getListingOperation } from './operations/get-listing';
+import { listMyListingsOperation } from './operations/list-my-listings';
 import { respond } from './operations/respond';
 import { sealResult } from './operations/seal-result';
 import { sendResult } from './operations/send-result';
 import { signedRequestOperation } from './operations/signed-request';
+import { updateListingOperation } from './operations/update-listing';
 
 /** The parts of the n8n execute context the node uses. */
 export type GatewayContext = Pick<
@@ -60,16 +63,19 @@ export interface OperationInput extends Setup {
   readonly answered: Set<string>;
 }
 
-/** One operation: the output JSON for one item. */
-export type Operation = (input: OperationInput) => Promise<IDataObject>;
+/** One operation: one output JSON, or several for a list operation. */
+export type Operation = (input: OperationInput) => Promise<IDataObject | IDataObject[]>;
 
 /** The operations by parameter value (a Map: inherited names such as `constructor` are none). */
-const OPERATIONS: ReadonlyMap<unknown, Operation> = new Map([
+const OPERATIONS: ReadonlyMap<unknown, Operation> = new Map<unknown, Operation>([
   ['respond', respond],
   ['sealResult', sealResult],
   ['sendResult', sendResult],
   ['signedRequest', signedRequestOperation],
   ['createListing', createListingOperation],
+  ['getListing', getListingOperation],
+  ['listMyListings', listMyListingsOperation],
+  ['updateListing', updateListingOperation],
 ]);
 
 const DEFAULT_DEPS: GatewayNodeDeps = { now: () => Date.now(), sleep };
@@ -93,7 +99,7 @@ async function runItem(
   run: RunState,
   itemIndex: number,
   item: INodeExecutionData,
-): Promise<IDataObject> {
+): Promise<IDataObject | IDataObject[]> {
   const { context, deps, answered } = run;
   const shared = await run.setup;
   const operation = OPERATIONS.get(context.getNodeParameter('operation', itemIndex, ''));
@@ -123,7 +129,10 @@ export async function runGatewayNode(
       (error: unknown) => ({ ok: false as const, error }),
     );
     if (outcome.ok) {
-      output.push({ json: outcome.json, pairedItem: { item: itemIndex } });
+      const results = Array.isArray(outcome.json) ? outcome.json : [outcome.json];
+      for (const json of results) {
+        output.push({ json, pairedItem: { item: itemIndex } });
+      }
       continue;
     }
     const error = toNodeError(context.getNode(), outcome.error, itemIndex);

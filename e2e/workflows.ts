@@ -75,9 +75,10 @@ const INVOCATION = {
   dataFormat: 'json',
 };
 
-/** A Konsulin Trigger answered by the workflow (async, node mode, or sync). */
-function trigger(accept: 'async' | 'sync'): INode {
-  const parameters = accept === 'async' ? { accept, respond: 'node' } : { accept };
+/** A Konsulin Trigger for an async (node mode) or sync invocation. */
+function trigger(mode: 'async' | 'sync'): INode {
+  const parameters =
+    mode === 'async' ? { kind: 'invocation', respond: 'node' } : { kind: 'invocation' };
   return node('Konsulin Trigger', NODE_TYPES.trigger, 1, { ...parameters, ...INVOCATION }, 0);
 }
 

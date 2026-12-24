@@ -53,6 +53,7 @@ describe('Create Listing', () => {
       invocation: 'commodity',
       price_scope: 'party',
       metering: 'gateway',
+      billing: 'one_time',
     });
     expect(harness.mock.listings).toMatchObject([{ partyId: SELF, name: 'Test listing' }]);
   });
@@ -64,6 +65,7 @@ describe('Create Listing', () => {
       endpointUrl: 'https://n8n.example.com:8443/channel?tier=1',
       price: '={{ $json.price }}',
       invocation: 'webhook',
+      mode: 'async',
       priceScope: 'user',
       metering: 'provider',
       listingIdempotencyKey: 'listing-0001',
@@ -78,8 +80,10 @@ describe('Create Listing', () => {
       endpoint_url: 'https://n8n.example.com:8443/channel?tier=1',
       price: 1500,
       invocation: 'webhook',
+      mode: 'async',
       price_scope: 'user',
       metering: 'provider',
+      billing: 'one_time',
     });
   });
 
@@ -213,7 +217,7 @@ describe('Create Listing: gateway refusals', () => {
   it('reports another 409 as a conflict', async () => {
     harness.mock.inject({ path: '/v1/listings' }, [gatewayErrorFault(409, 'GW-OTHER-001')]);
     const error = await rejectionOf(harness.run(), NodeApiError);
-    expect(error.message).toBe('The gateway refused the listing with a conflict');
+    expect(error.message).toBe('The same request is still in progress');
     expect(error.description).toBe('Reason: gateway.request; gateway code GW-OTHER-001');
   });
 
@@ -240,7 +244,9 @@ describe('Create Listing: gateway refusals', () => {
   it('reports other statuses as Signed Request does', async () => {
     harness.mock.inject({ path: '/v1/listings' }, [gatewayErrorFault(403, 'GW-AUTH-002')]);
     const error = await rejectionOf(harness.run(), NodeApiError);
-    expect(error.message).toBe('The gateway refused the request with status 403');
+    expect(error.message).toBe('The gateway refused the listing request: this party is not active');
+    expect(error.httpCode).toBe('403');
+    expect(error.description).toBe('Reason: gateway.request; gateway code GW-AUTH-002');
   });
 
   it.each([

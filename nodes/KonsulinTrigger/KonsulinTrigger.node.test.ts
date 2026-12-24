@@ -66,34 +66,35 @@ describe('Konsulin Trigger description', () => {
   });
 
   it.each([
-    ['async', 'immediately'],
-    ['async', 'node'],
-    ['sync', 'immediately'],
-    ['sync', 'node'],
-    ['both', 'immediately'],
-    ['both', 'node'],
+    ['invocation', 'immediately'],
+    ['invocation', 'node'],
     ['event', 'immediately'],
     ['event', 'node'],
-  ])('answers %s / %s in the response mode the inbound pipeline expects', (accept, respond) => {
-    const settings = readInboundConfig({
-      partyId: 'pty-test-provider',
-      accept,
-      respond,
-      service: 'svc-test',
-      senderPolicy: { mode: 'any' },
-      dataFormat: 'json',
-      eventPurposes: ['service-result'],
-    });
-    const immediate =
-      settings?.kind === 'event' ||
-      (settings?.kind === 'invocation' && settings.respond === 'immediately');
-    expect(evaluateWebhookField(trigger, { accept, respond }, 'responseMode')).toBe(
-      immediate ? 'onReceived' : 'responseNode',
-    );
+  ])(
+    'answers kind %s / respond %s in the response mode the inbound pipeline expects',
+    (kind, respond) => {
+      const settings = readInboundConfig({
+        partyId: 'pty-test-provider',
+        accept: kind,
+        respond,
+        service: 'svc-test',
+        senderPolicy: { mode: 'any' },
+        dataFormat: 'json',
+        eventPurposes: ['service-result'],
+      });
+      expect(settings?.kind).toBe(kind);
+      expect(evaluateWebhookField(trigger, { kind, respond }, 'responseMode')).toBe(
+        kind === 'event' ? 'onReceived' : 'responseNode',
+      );
+    },
+  );
+
+  it('defaults to an invocation answered by the workflow', () => {
+    expect(evaluateWebhookField(trigger, {}, 'responseMode')).toBe('responseNode');
   });
 
-  it('defaults to async, answered immediately', () => {
-    expect(evaluateWebhookField(trigger, {}, 'responseMode')).toBe('onReceived');
+  it('uses the kind as its subtitle', () => {
+    expect(description.subtitle).toBe('={{$parameter["kind"]}}');
   });
 
   it('never depends on the Respond to Webhook node', () => {
@@ -123,9 +124,15 @@ describe('Konsulin Trigger parameters', () => {
     expect(notices.join('\n')).toMatch(/save no successful, failed or manual executions/);
   });
 
-  it('accepts async, sync, both or gateway events, async by default', () => {
-    expect(optionValues('accept')).toEqual(['async', 'sync', 'both', 'event']);
-    expect(property('accept').default).toBe('async');
+  it('offers Kind with Invocation and Gateway Event, defaulting to invocation', () => {
+    expect(optionValues('kind')).toEqual(['invocation', 'event']);
+    expect(property('kind').default).toBe('invocation');
+    const options = property('kind').options as INodePropertyOptions[];
+    expect(options[0]).toMatchObject({
+      name: 'Invocation',
+      description: 'A sealed envelope; the signed mode claim says async or sync',
+    });
+    expect(options[1]).toMatchObject({ name: 'Gateway Event' });
   });
 
   it('asks invocations for a service, a sender policy, a rate limit and a data format', () => {
@@ -136,7 +143,7 @@ describe('Konsulin Trigger parameters', () => {
       'maxAgeSeconds',
       'dataFormat',
     ]) {
-      expect(property(name).displayOptions, name).toEqual({ hide: { accept: ['event'] } });
+      expect(property(name).displayOptions, name).toEqual({ hide: { kind: ['event'] } });
     }
     expect(property('service')).toMatchObject({ type: 'string', required: true });
     expect(optionValues('senderPolicy')).toEqual(['allowlist', 'any']);
@@ -150,7 +157,7 @@ describe('Konsulin Trigger parameters', () => {
     expect(property('senders')).toMatchObject({
       type: 'string',
       required: true,
-      displayOptions: { show: { senderPolicy: ['allowlist'] }, hide: { accept: ['event'] } },
+      displayOptions: { show: { senderPolicy: ['allowlist'] }, hide: { kind: ['event'] } },
     });
   });
 
@@ -162,19 +169,20 @@ describe('Konsulin Trigger parameters', () => {
     });
   });
 
-  it('offers the respond choice for async only', () => {
+  it('offers respond for invocations only, noting async deliveries', () => {
     expect(optionValues('respond')).toEqual(['immediately', 'node']);
     expect(property('respond')).toMatchObject({
       default: 'immediately',
-      displayOptions: { show: { accept: ['async'] } },
+      displayOptions: { show: { kind: ['invocation'] } },
     });
+    expect(property('respond').description).toMatch(/async deliveries only/i);
   });
 
   it('accepts the four gateway event purposes, for events only', () => {
     const field = property('eventPurposes');
     expect(field).toMatchObject({
       type: 'multiOptions',
-      displayOptions: { show: { accept: ['event'] } },
+      displayOptions: { show: { kind: ['event'] } },
     });
     expect([...optionValues('eventPurposes')].sort()).toEqual([...EVENT_PURPOSES].sort());
     expect([...(field.default as string[])].sort()).toEqual([...EVENT_PURPOSES].sort());

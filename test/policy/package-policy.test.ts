@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { parseAllowlist } from '../../scripts/checks/audit-allowlist.mts';
 import { LIFECYCLE_SCRIPTS } from '../../scripts/checks/pack.mts';
-import { ZOD_GHSA, ZOD_PATHS } from '../helpers/audit-fixtures';
+import { ZOD_GHSA, ZOD_PATHS, ZOD_VERSIONS } from '../helpers/audit-fixtures';
 import { readConfigLines, readRepoFile, readRepoJson, repoFileExists } from '../helpers/repo';
 
 const REPO_URL = 'https://github.com/konsulin-care/konsulin-n8n-node';
@@ -192,20 +192,19 @@ describe('repository hygiene', () => {
 });
 
 describe('audit-allowlist.json', () => {
-  it('holds only the reviewed, dev-only zod exception with the paths npm reports', () => {
+  it('holds a scoped, dev-only zod exception matching the reviewed tree', () => {
     expect(repoFileExists('audit-allowlist.json')).toBe(true);
     const text = readRepoFile('audit-allowlist.json');
     const entries = JSON.parse(text) as Record<string, unknown>[];
-    // Structure is validated as of the review date; expiry is the audit gate's job.
-    expect(parseAllowlist(text, String(entries[0]?.['reviewed'])).problems).toEqual([]);
-    expect(entries).toHaveLength(1);
-    expect(entries[0]).toMatchObject({
+    expect(parseAllowlist(text).problems).toEqual([]);
+    expect(entries.every((entry) => entry['scope'] === 'dev')).toBe(true);
+    expect(entries.find((entry) => entry['id'] === ZOD_GHSA)).toMatchObject({
       id: ZOD_GHSA,
       package: 'zod',
+      versions: ZOD_VERSIONS,
       paths: ZOD_PATHS,
       scope: 'dev',
-      reviewed: '2026-11-29',
-      expires: '2027-01-31',
+      justification: 'component_not_present',
     });
   });
 });

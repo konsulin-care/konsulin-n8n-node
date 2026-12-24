@@ -43,6 +43,13 @@ export type ActionErrorCode =
   | 'listing.invocation'
   | 'listing.price_scope'
   | 'listing.metering'
+  | 'listing.mode'
+  | 'listing.billing'
+  | 'listing.period'
+  | 'listing.quota'
+  | 'listing.state'
+  | 'listing.retired'
+  | 'listing.update_empty'
   | 'listing.response';
 
 const ACTION_MESSAGES: Readonly<Record<ActionErrorCode, string>> = {
@@ -74,6 +81,13 @@ const ACTION_MESSAGES: Readonly<Record<ActionErrorCode, string>> = {
   'listing.invocation': 'Invocation must be commodity or webhook',
   'listing.price_scope': 'Price Scope must be party or user',
   'listing.metering': 'Metering must be gateway or provider',
+  'listing.mode': 'Mode must be sync or async',
+  'listing.billing': 'Billing must be one_time, per_use or subscription',
+  'listing.period': 'Period must be month, quarter or year',
+  'listing.quota': 'Quota must be a positive whole number, or empty, and requires gateway metering',
+  'listing.state': 'State must be active, paused or retired',
+  'listing.retired': 'The listing is retired and cannot be updated',
+  'listing.update_empty': 'Set at least one field to update',
   'listing.response': 'The gateway answer holds no listing_id and state',
 };
 
@@ -88,22 +102,33 @@ export class ActionError extends KonsulinError {
 }
 
 /**
- * The gateway refused a Create Listing request with 400, 401 or 409. Like
- * its parent it carries the status and gateway code only; the node gives
- * it a constant sentence per status (and per code for a duplicate name).
+ * The gateway refused a listing request with 400, 401, 403, 404, 409 or
+ * 422. Like its parent it carries the status and gateway code only; the
+ * node gives it a constant sentence per status (and per code for a
+ * duplicate name).
  */
 export class ListingRefusedError extends GatewayRequestError {}
 
 /** The sentence for a refused listing. */
 function listingMessage(error: ListingRefusedError): string {
-  if (error.status === 400) return 'The gateway refused the listing as invalid';
+  if (error.status === 400) {
+    if (error.gatewayCode === 'GW-REQ-001') return 'The gateway refused the listing as invalid';
+    return 'The gateway refused the listing as invalid; mode changes only while paused';
+  }
   if (error.status === 401) {
     return "The gateway refused the party token; check the credential's signing key and Key ID";
+  }
+  if (error.status === 403) {
+    return 'The gateway refused the listing request: this party is not active';
+  }
+  if (error.status === 404) return 'No listing with this ID belongs to this party';
+  if (error.status === 422) {
+    return 'This Idempotency Key was already used with a different request';
   }
   if (error.gatewayCode === 'GW-PAY-008') {
     return "A listing with this name already exists among this party's active listings";
   }
-  return 'The gateway refused the listing with a conflict';
+  return 'The same request is still in progress';
 }
 
 /** Sentences for lib reason codes that workflow builders meet most. */

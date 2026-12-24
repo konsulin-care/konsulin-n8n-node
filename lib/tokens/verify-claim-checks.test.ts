@@ -51,6 +51,35 @@ async function code(typ: GatewayTokenTyp, claims: Members, options?: Options): P
 
 const delivery = (overrides: Members = {}): Members => deliveryClaims(body, overrides);
 
+describe('verifyGatewayToken: delivery mode', () => {
+  it.each([
+    ['missing', undefined],
+    ['an empty string', ''],
+    ['a number', 7],
+    ['a boolean', true],
+    ['an unknown value', 'stream'],
+    ['a differently cased value', 'Async'],
+  ])('rejects a delivery token whose mode is %s', async (_label, mode) => {
+    expect(await code('ks-delivery+jwt', delivery({ mode }))).toBe('token.mode');
+  });
+
+  it('accepts sync and async delivery modes and exposes the mode', async () => {
+    for (const mode of ['sync', 'async']) {
+      const verified = await verify('ks-delivery+jwt', delivery({ mode }));
+      expect(verified.mode).toBe(mode);
+    }
+  });
+
+  it('ignores any mode claim on event and result tokens', async () => {
+    for (const mode of ['sync', 'async', 'stream', 7, undefined]) {
+      const eventClaimsWithMode = { ...eventClaims(body), mode };
+      expect((await verify('ks-event+jwt', eventClaimsWithMode)).mode).toBeUndefined();
+      const resultClaimsWithMode = { ...resultClaims(), mode };
+      expect((await verify('ks-result+jwt', resultClaimsWithMode)).mode).toBeUndefined();
+    }
+  });
+});
+
 describe('verifyGatewayToken: issuer', () => {
   it.each(['Gateway', 'gateway ', CALLER, 'gateway.example.com'])('rejects iss %j', async (iss) => {
     expect(await code('ks-delivery+jwt', delivery({ iss }))).toBe('token.iss');

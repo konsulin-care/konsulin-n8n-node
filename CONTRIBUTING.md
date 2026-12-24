@@ -84,9 +84,11 @@ Tests sit next to their source as `*.test.ts`.
   7-day minimum release age, actions pinned by digest. They never automerge.
   Review each one like any other change (changelog, lockfile diff, new
   transitive packages); branch protection enforces that review.
-- npm audit exceptions live in `audit-allowlist.json`: dev-only, justified and
-  expiring within 90 days of their review. The `dependency-review` job's
-  `allow-ghsas` mirrors its live entries exactly (a policy test enforces it).
+- npm audit exceptions live in `audit-allowlist.json`: dev-only, justified
+  with a VEX not-affected code, and scoped to the dependency paths npm reports
+  and the installed versions they cover, so any change to the tree invalidates
+  them. The `dependency-review` job's `allow-ghsas` mirrors its entries exactly
+  (a policy test enforces it).
 
 ## Test vectors
 

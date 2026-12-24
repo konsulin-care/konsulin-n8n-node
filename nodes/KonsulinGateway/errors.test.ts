@@ -34,12 +34,16 @@ describe('toNodeError: gateway answers', () => {
       'GW-AUTH-001',
       "The gateway refused the party token; check the credential's signing key and Key ID",
     ],
+    [403, 'GW-AUTH-003', 'The gateway refused the listing request: this party is not active'],
+    [404, 'GW-PAY-005', 'No listing with this ID belongs to this party'],
     [
       409,
       'GW-PAY-008',
       "A listing with this name already exists among this party's active listings",
     ],
-    [409, undefined, 'The gateway refused the listing with a conflict'],
+    [409, 'GW-API-002', 'The same request is still in progress'],
+    [409, undefined, 'The same request is still in progress'],
+    [422, 'GW-PAY-009', 'This Idempotency Key was already used with a different request'],
   ])('maps a listing refusal %i %s to its own sentence', (status, code, message) => {
     const error = toNodeError(NODE, new ListingRefusedError(status, code), 1);
     expect(error).toBeInstanceOf(NodeApiError);

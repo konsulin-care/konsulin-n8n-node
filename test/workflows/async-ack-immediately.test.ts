@@ -18,8 +18,8 @@ afterEach(() => {
 });
 
 describe('examples/async-ack-immediately.json', () => {
-  it('is answered 200 by the trigger itself (onReceived)', () => {
-    expect(workflow.responseMode()).toBe('onReceived');
+  it('uses n8n responseMode responseNode yet is answered 200 by the trigger itself', () => {
+    expect(workflow.responseMode()).toBe('responseNode');
   });
 
   it('accepts a delivery with 200 at once, then runs and posts the result', async () => {

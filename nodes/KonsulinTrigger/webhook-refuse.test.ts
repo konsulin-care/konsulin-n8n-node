@@ -129,7 +129,7 @@ describe('Konsulin Trigger webhook: refusals are answered by the node', () => {
   });
 
   it('refuses an event purpose the trigger does not accept with 403', async () => {
-    harness.parameters['accept'] = 'event';
+    harness.parameters['kind'] = 'event';
     harness.parameters['eventPurposes'] = ['payment-required'];
     expectRefused(await harness.run(harness.event()), 403, REJECTED, 'authz.purpose');
   });

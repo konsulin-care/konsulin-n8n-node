@@ -118,6 +118,13 @@ describe('handleInbound: delivery token (401)', () => {
     expectRefused(event, 401, 'token.typ');
   });
 
+  it.each([
+    ['no mode', { claims: { mode: undefined } }],
+    ['an invalid mode', { claims: { mode: 'push' } }],
+  ])('refuses a delivery token with %s', async (_label, token) => {
+    expectRefused(await harness.run(harness.invocation({ token })), 401, 'token.mode');
+  });
+
   it('measures token time on the dependency clock', async () => {
     const request = harness.invocation();
     const outcome = await harness.run(request, {}, { now: () => (NOW + 361) * 1000 });

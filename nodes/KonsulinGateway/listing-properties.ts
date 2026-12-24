@@ -59,6 +59,57 @@ export const listingProperties: INodeProperties[] = [
     displayOptions: forCreateListing,
   },
   {
+    displayName: 'Mode',
+    name: 'mode',
+    type: 'options',
+    options: [
+      { name: 'Sync', value: 'sync', description: 'The workflow answers within the sync deadline' },
+      { name: 'Async', value: 'async', description: 'The workflow answers later with Send Result' },
+    ],
+    required: true,
+    default: '',
+    displayOptions: { show: { operation: ['createListing'], invocation: ['webhook'] } },
+  },
+  {
+    displayName: 'Billing',
+    name: 'billing',
+    type: 'options',
+    options: [
+      { name: 'One-Time', value: 'one_time', description: 'A single purchase' },
+      { name: 'Per Use', value: 'per_use', description: 'Each use is paid separately' },
+      {
+        name: 'Subscription',
+        value: 'subscription',
+        description: 'Recurring access billed per period',
+      },
+    ],
+    default: 'one_time',
+    displayOptions: forCreateListing,
+  },
+  {
+    displayName: 'Period',
+    name: 'period',
+    type: 'options',
+    options: [
+      { name: 'Month', value: 'month' },
+      { name: 'Quarter', value: 'quarter' },
+      { name: 'Year', value: 'year' },
+    ],
+    required: true,
+    default: '',
+    displayOptions: { show: { operation: ['createListing'], billing: ['subscription'] } },
+  },
+  {
+    displayName: 'Quota',
+    name: 'quota',
+    type: 'number',
+    typeOptions: { minValue: 0, numberPrecision: 0 },
+    default: 0,
+    description:
+      'Optional positive whole number of uses; 0 leaves it unset. Only with gateway metering.',
+    displayOptions: { show: { operation: ['createListing'], billing: ['subscription'] } },
+  },
+  {
     displayName: 'Price Scope',
     name: 'priceScope',
     type: 'options',

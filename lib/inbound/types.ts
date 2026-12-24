@@ -26,8 +26,8 @@ export interface InboundRequest {
   readonly receivedAt: number;
 }
 
-/** What the trigger accepts: one invocation mode (C5), both by body shape, or events. */
-export type AcceptMode = 'async' | 'sync' | 'both' | 'event';
+/** What the trigger accepts: gateway invocations (sync or async by claim) or events. */
+export type AcceptMode = 'invocation' | 'event';
 
 /** Who may invoke: an explicit, non-empty allowlist of party ids, or any sender. */
 export type SenderPolicy =
@@ -50,7 +50,7 @@ export interface InboundConfig {
   readonly senderPolicy: SenderPolicy;
   /** Invocations: per-sender limit per minute; 0 or absent disables it. */
   readonly maxPerSenderPerMinute?: number;
-  /** Async only (required there); sync and both ignore it and answer from the workflow. */
+  /** Invocations only (required there); applies to async deliveries, sync is always deferred. */
   readonly respond?: RespondMode;
   /** Wrapper freshness window in SECONDS, 1 to 900; default 300. */
   readonly maxAgeSeconds?: number;

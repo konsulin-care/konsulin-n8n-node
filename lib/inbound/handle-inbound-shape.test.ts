@@ -30,7 +30,7 @@ describe('handleInbound: sync invocation', () => {
   it('defers to the workflow and seals a deadline 13 s after arrival', async () => {
     expect(SYNC_REPLY_WINDOW_MS).toBe(13_000);
     const request = { ...harness.invocation({ mode: 'sync' }), receivedAt: T0 - 2_000 };
-    const outcome = await harness.run(request, { accept: 'sync' });
+    const outcome = await harness.run(request);
     expect(outcome).toMatchObject({ status: 500, respond: 'deferred', webhookId: WEBHOOK_ID });
     const item = itemOf(outcome);
     expect(item.data).toEqual({ question: 'ping' });
@@ -52,7 +52,6 @@ describe('handleInbound: sync invocation', () => {
 
   it('always defers a sync reply, whatever the respond setting', async () => {
     const outcome = await harness.run(harness.invocation({ mode: 'sync' }), {
-      accept: 'sync',
       respond: 'immediately',
     });
     expect(outcome.respond).toBe('deferred');
@@ -61,18 +60,18 @@ describe('handleInbound: sync invocation', () => {
   });
 });
 
-describe('handleInbound: both modes, decided by body shape', () => {
+describe('handleInbound: mode comes from the verified claim', () => {
   it('treats a JSON string body as a sync invocation', async () => {
-    const outcome = await harness.run(harness.invocation({ mode: 'sync' }), { accept: 'both' });
+    const outcome = await harness.run(harness.invocation({ mode: 'sync' }));
     expect(itemOf(outcome).konsulin.mode).toBe('sync');
     expect(outcome.respond).toBe('deferred');
   });
 
   it('treats an envelope object as an async invocation, answered by the workflow', async () => {
-    const outcome = await harness.run(harness.invocation({ ticket: false }), {
-      accept: 'both',
-      respond: 'immediately',
-    });
+    const outcome = await harness.run(
+      harness.invocation({ ticket: false, token: { claims: { mode: 'async' } } }),
+      { respond: 'node' },
+    );
     const { konsulin } = itemOf(outcome);
     expect(konsulin.mode).toBe('async');
     expect(outcome.respond).toBe('deferred');
@@ -81,13 +80,17 @@ describe('handleInbound: both modes, decided by body shape', () => {
 });
 
 describe('handleInbound: body shape (400)', () => {
-  it('refuses a sync body on an async trigger (decision C5)', async () => {
-    expectShapeRefused(await harness.run(harness.invocation({ mode: 'sync' })));
+  it('refuses an envelope object body with a sync claim', async () => {
+    const request = harness.invocation({
+      ticket: false,
+      token: { claims: { mode: 'sync' } },
+    });
+    expectShapeRefused(await harness.run(request));
   });
 
-  it('refuses an async body on a sync trigger (decision C5)', async () => {
-    const request = harness.invocation({ ticket: false });
-    expectShapeRefused(await harness.run(request, { accept: 'sync' }));
+  it('refuses a JSON string body with an async claim', async () => {
+    const request = harness.invocation({ mode: 'sync', token: { claims: { mode: 'async' } } });
+    expectShapeRefused(await harness.run(request));
   });
 
   it.each([
@@ -102,9 +105,10 @@ describe('handleInbound: body shape (400)', () => {
     ['an empty body', Buffer.alloc(0)],
     ['a byte order mark', Buffer.from('\u{feff}"x"', 'utf8')],
     ['invalid UTF-8', Buffer.from([0x22, 0xff, 0x22])],
-  ])('refuses %s on every invocation trigger', async (_label, body) => {
-    for (const accept of ['async', 'sync', 'both']) {
-      expectShapeRefused(await harness.run(harness.invocation({ body }), { accept }));
+  ])('refuses %s for either claimed mode', async (_label, body) => {
+    for (const mode of ['async', 'sync'] as const) {
+      const request = harness.invocation({ body, token: { claims: { mode } } });
+      expectShapeRefused(await harness.run(request));
     }
   });
 

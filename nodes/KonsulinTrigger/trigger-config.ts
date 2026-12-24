@@ -50,7 +50,7 @@ export function readTriggerConfig(
   const value = (name: string): unknown => context.getNodeParameter(name, null);
   const members: Record<string, unknown> = {
     partyId,
-    accept: value('accept'),
+    accept: value('kind'),
     service: value('service'),
     senderPolicy: senderPolicyOf(value('senderPolicy'), value('senders')),
     maxPerSenderPerMinute: value('maxPerSenderPerMinute'),

@@ -119,6 +119,7 @@ describe('TokenError', () => {
     'token.purpose',
     'token.sub',
     'token.body_hash',
+    'token.mode',
     'token.webhook_id',
     'token.lifetime',
     'token.mint_input',

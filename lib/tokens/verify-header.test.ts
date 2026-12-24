@@ -34,7 +34,7 @@ const body = Buffer.from('{"envelope":"x"}');
 const rejection = (promise: Promise<unknown>): Promise<TokenError> =>
   rejectionOf(promise, TokenError);
 
-describe('verifyGatewayToken: golden SDK v0.1.1 tokens', () => {
+describe('verifyGatewayToken: golden SDK tokens', () => {
   const jwks = parseJwks(readVectorText('sdk-v0.1.1/gateway-jwks.json'));
   const resolveKey: GatewayKeyResolver = (kid) => {
     const key = selectGatewaySigningKey(jwks, kid);
@@ -42,12 +42,13 @@ describe('verifyGatewayToken: golden SDK v0.1.1 tokens', () => {
   };
 
   it.each([
-    ['ks-delivery.json', 'ks-delivery+jwt'],
-    ['ks-event-service-result.json', 'ks-event+jwt'],
-    ['ks-result.json', 'ks-result+jwt'],
+    ['sdk-v0.2.0/ks-delivery.json', 'ks-delivery+jwt'],
+    ['sdk-v0.1.1/ks-event-service-result.json', 'ks-event+jwt'],
+    ['sdk-v0.1.1/ks-result.json', 'ks-result+jwt'],
   ] as const)('verifies %s', async (file, typ) => {
-    const vector = readVectorJson(`sdk-v0.1.1/${file}`);
+    const vector = readVectorJson(file);
     const claims = vectorObject(vector, 'claims');
+    if (file === 'sdk-v0.2.0/ks-delivery.json') expect(claims['mode']).toBe('async');
     const iat = Number(claims['iat']);
     const verified = await verifyGatewayToken({
       token: vectorString(vector, 'jwt'),
@@ -69,6 +70,7 @@ describe('verifyGatewayToken: golden SDK v0.1.1 tokens', () => {
     expect(verified.listingId).toBe(claims['listing_id']);
     expect(verified.userRef).toBe(claims['user_ref']);
     expect(verified.paymentId).toBe(claims['payment_id']);
+    if (typ === 'ks-delivery+jwt') expect(verified.mode).toBe(claims['mode']);
     expect(Object.isFrozen(verified)).toBe(true);
   });
 });
@@ -113,6 +115,7 @@ describe('verifyGatewayToken: header, key and signature', () => {
       exp: NOW + 300,
       bodySha256: deliveryClaims(body)['body_sha256'],
       service: SERVICE,
+      mode: 'async',
     });
     expect(Object.keys(verified)).not.toContain('listingId');
     expect(gateway.asked.at(-1)).toBe(gateway.kid);
